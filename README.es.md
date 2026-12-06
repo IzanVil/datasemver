@@ -503,7 +503,7 @@ se ha interpretado con `datasemver rules custom.yaml`, que imprime el conjunto d
 y como lo ha entendido el motor:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/IzanVil/datasemver/main/docs/assets/cli-rules.png" width="760"
+  <img src="https://raw.githubusercontent.com/IzanVil/datasemver/main/docs/assets/cli-rules.png" width="673"
        alt="Terminal con datasemver rules: el conjunto de reglas por defecto impreso en tres grupos de severidad con color, siete reglas en major, diez en minor y tres en patch.">
 </p>
  Las reglas con umbral como
@@ -663,7 +663,7 @@ datasemver dvc --rev HEAD^
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/IzanVil/datasemver/main/docs/assets/cli-dvc.png" width="880"
+  <img src="https://raw.githubusercontent.com/IzanVil/datasemver/main/docs/assets/cli-dvc.png" width="833"
        alt="Terminal mostrando datasemver dvc: un panel que indica Suggested bump MINOR de HEAD^ al árbol de trabajo, y una tabla con data/ventas.csv como modificado, pasando de 1.4.2 a 1.5.0 con tres cambios clasificados.">
 </p>
 

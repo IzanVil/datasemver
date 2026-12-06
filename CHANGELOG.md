@@ -138,6 +138,11 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- The readme's six captures are screenshots of the real thing now: the four terminal ones are a
+  Konsole window running the command, and the two of the dashboard a Firefox window, tab and
+  address bar included. They were drawn from SVG renders and headless crops, which showed the
+  output but not what running it looks like. `cli-rules` and `cli-dvc` are shown at their own
+  width so their text is not scaled.
 - A small upload could ask the dashboard for gigabytes. The check that a compressed upload is
   not larger than it looks covered gzip and nothing else, and Parquet stores a run of equal
   values as the value and a count: 200 million rows were 850 kB, accepted by every limit and

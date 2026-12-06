@@ -84,38 +84,42 @@ that both formats produce identical reports; regenerate them with
 
 ## README captures
 
-The terminal images in both READMEs are real runs, exported from the console the CLI prints
-through rather than drawn by hand. Regenerate them whenever the CLI output changes, so the
-images do not quietly drift from the tool:
+The six images in both READMEs are screenshots of real windows: a terminal running the
+command, and a browser on the dashboard, each with its frame and title bar. Nothing
+regenerates them, so retake one by hand whenever the output it shows changes, and keep the
+rest of the set alike: an English locale, a prompt that is a bare `$` with no user, host or
+path, the window's frame in the shot, and a terminal wide enough that no table wraps.
+
+| Image | Run in | Command |
+| --- | --- | --- |
+| `cli-diff.png` | the repository root | `datasemver diff tests/fixtures/old.csv tests/fixtures/new.csv` |
+| `cli-delimiter.png` | `docs/captures/` | `datasemver diff ventas_v1.csv ventas_v2.csv --current-version 1.4.2` |
+| `cli-rules.png` | anywhere | `datasemver rules` |
+| `cli-dvc.png` | the DVC repository below | `datasemver dvc --rev HEAD^` |
+
+`docs/captures/` holds the semicolon-delimited pair, where every `importe` also contains a
+comma. `cli-dvc.png` needs a throwaway repository in which DVC tracks two revisions of that
+pair, with the version sidecar recorded in the first:
 
 ```bash
-python scripts/capture_cli.py
+mkdir -p /tmp/dvc-demo/data && cd /tmp/dvc-demo
+git init -q -b main && dvc init -q
+cp <repo>/docs/captures/ventas_v1.csv data/ventas.csv
+dvc add -q data/ventas.csv && echo 1.4.2 > data/ventas.csv.version
+git add -A && git commit -qm "ventas 1.4.2"
+cp <repo>/docs/captures/ventas_v2.csv data/ventas.csv
+dvc add -q data/ventas.csv && git add -A && git commit -qm "new sales channel"
 ```
 
-It writes `docs/assets/*.svg` from rich, then rasterises them to the `*.png` the READMEs
-link, using whichever of `firefox`, `chromium` or `rsvg-convert` is on PATH. Without one of
-those the SVGs are still refreshed and the PNGs are left alone. The images are referenced by
-absolute URL and are deliberately kept out of the sdist.
+The dashboard images are the page at 1120 CSS pixels wide, served as the README says, after
+comparing `tests/fixtures/old.csv` with `new.csv` at current version `1.4.2`, with no key and
+no rules file: the comparison `cli-diff.png` shows. `dashboard-report.png` runs from the top
+of the page to the end of the changes table, and `dashboard-columns.png` from the column
+table to the end of the changelog entry.
 
-The dashboard images (`dashboard-report.png`, `dashboard-columns.png`, and `dashboard-verdict.png`,
-the form and the verdict it gives, which is the one a site can spare the height for, and
-`dashboard-phone.png`, the verdict and its changes at 390px wide, which a site shows a phone) are
-the real page as well, and are regenerated the same way:
-
-```bash
-python scripts/capture_dashboard.py
-```
-
-It starts the dashboard, drives a headless Firefox through the comparison of
-`tests/fixtures/old.csv` against `new.csv` at version `1.4.2`, the one the terminal capture
-shows, and photographs the result at twice the size. It needs the `web` extra and `firefox` on
-PATH and nothing else: Firefox is driven over its own Marionette protocol, spoken with the
-standard library, so there is no browser-automation package to install or keep in step with the
-browser. Run it whenever the dashboard's look changes, and retake nothing by hand.
-
-`cli-hero.png`, the small capture a page can set beside its headline, comes out of
-`capture_cli.py` with the others: a four-column export that fits a narrow console without a
-cell wrapping.
+Each image goes in `docs/assets/` under the same name, and the READMEs show it at its own
+width, or at 880 if it is wider. Check that its `alt` text, in both READMEs, still describes
+what the new image shows. The images are referenced by absolute URL and kept out of the sdist.
 
 ## Checks
 
@@ -191,11 +195,9 @@ git fetch origin gh-pages
 git worktree add ../datasemver-site gh-pages
 ```
 
-The captures it shows are not copied there. They are referenced from `main` by absolute URL,
-the same files the READMEs embed, so the page cannot drift into showing output the
-documentation does not. Regenerate them with `python scripts/capture_cli.py` and
-`python scripts/capture_dashboard.py` on `main` and the site picks them up with no second
-commit.
+The page carries its own copies of the images it shows, in `img/` on that branch, so it
+does not change when a capture here does. Copy a retaken image across when the page should
+show it too.
 
 ## Actions and dependencies
 

@@ -204,12 +204,6 @@ follow_untyped_imports = true
 branch = true
 omit = [
     "*/__main__.py",
-    # Regenerates the README images by driving a headless browser. It is maintenance
-    # tooling rather than product: it ships in no distribution, and when it breaks the
-    # images simply are not rebuilt, which is visible immediately. Covering it would mean
-    # asserting against a mocked browser, which asserts nothing about the images.
-    "scripts/capture_cli.py",
-    "scripts/capture_dashboard.py",
 ]
 
 [tool.coverage.report]

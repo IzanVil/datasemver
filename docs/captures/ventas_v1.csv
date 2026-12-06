@@ -1,0 +1,9 @@
+id;cliente;pais;importe;estado
+1;Ana Ruiz;ES;1240,00;pagado
+2;Bruno Sala;IT;890,50;pagado
+3;Carla Diaz;PT;1580,25;pendiente
+4;Diego Moro;ES;720,00;pagado
+5;Elena Vidal;FR;2100,75;pagado
+6;Felipe Cano;ES;450,00;pendiente
+7;Gema Ortiz;IT;1330,00;pagado
+8;Hugo Lara;PT;980,40;pagado

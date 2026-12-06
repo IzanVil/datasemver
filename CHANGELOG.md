@@ -42,13 +42,6 @@ This project follows [Semantic Versioning](https://semver.org).
   segment at a time, and the version rolls up from the one it replaces to the one it earns, so a
   bump is seen happening. Nothing it sends or reads changed, and all of that motion stops under
   `prefers-reduced-motion`, with the version shown at once.
-- `scripts/capture_dashboard.py` retakes the dashboard images from the real page: it starts the
-  dashboard, drives a headless Firefox over Marionette -- spoken with the standard library, so
-  there is nothing to install -- through the comparison the terminal capture shows, and
-  photographs the result at twice the size, in three crops: the report, the column table with
-  the changelog, and the form beside its verdict. They were taken by hand, which is how they
-  came to show a page two redesigns old. `capture_cli.py` takes a width and a scale per capture now, and
-  writes `cli-hero.png`, a small run that stays readable at half a column.
 - Reading a PostgreSQL table works with psycopg (v3), and the `sql` extra now installs it in
   place of psycopg2-binary. The pin to `postgresql+psycopg2://` that fixed reading on current
   SQLAlchemy pointed at the driver on its way out: psycopg2 is in maintenance only, SQLAlchemy
@@ -143,6 +136,11 @@ This project follows [Semantic Versioning](https://semver.org).
   address bar included. They were drawn from SVG renders and headless crops, which showed the
   output but not what running it looks like. `cli-rules` and `cli-dvc` are shown at their own
   width so their text is not scaled.
+- `scripts/capture_cli.py` and `scripts/capture_dashboard.py` are gone, with the SVGs the first
+  wrote and three images no readme shows (`cli-hero.png`, `dashboard-verdict.png` and
+  `dashboard-phone.png`). They drew the old captures, and run now they would have replaced the
+  new ones with them. `CONTRIBUTING.md` says how each capture is taken instead, and
+  `docs/captures/` keeps the semicolon-delimited pair that two of them run on.
 - A small upload could ask the dashboard for gigabytes. The check that a compressed upload is
   not larger than it looks covered gzip and nothing else, and Parquet stores a run of equal
   values as the value and a count: 200 million rows were 850 kB, accepted by every limit and
@@ -199,12 +197,6 @@ This project follows [Semantic Versioning](https://semver.org).
   CVE-2025-43859); FastAPI alone allowed releases years below them. `SECURITY.md` lists the
   latest release as the supported one rather than 0.2, and no longer says the library opens no
   socket, which a database URL contradicts.
-- `scripts/capture_dashboard.py` also takes the dashboard at the width of a phone,
-  `docs/assets/dashboard-phone.png`: the verdict and the seven changes behind it, as the page
-  now lays them out under 620px. A site can show that to a phone instead of the desktop
-  capture shrunk past reading. Firefox will not make a window narrower than 500px, so the
-  phone is a frame of exactly 390px inside the wide window, and the page answers its media
-  queries by the frame's width.
 - The suite no longer fails on pytest 9.2. The DuckDB sketch test compared every column's mean
   with `pytest.approx(..., rel=...)`, and from 9.2 `approx` refuses a `None` once it is given a
   tolerance, which is what the mean of a text column is: every job of the matrix went red the

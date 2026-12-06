@@ -488,7 +488,7 @@ with `datasemver rules custom.yaml`, which prints the rule set exactly as the en
 understood it:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/IzanVil/datasemver/main/docs/assets/cli-rules.png" width="760"
+  <img src="https://raw.githubusercontent.com/IzanVil/datasemver/main/docs/assets/cli-rules.png" width="673"
        alt="Terminal showing datasemver rules: the bundled default rule set printed as three colour-coded severity groups, seven rules under major, ten under minor and three under patch.">
 </p>
  Threshold rules such as
@@ -642,7 +642,7 @@ datasemver dvc --rev HEAD^
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/IzanVil/datasemver/main/docs/assets/cli-dvc.png" width="880"
+  <img src="https://raw.githubusercontent.com/IzanVil/datasemver/main/docs/assets/cli-dvc.png" width="833"
        alt="Terminal showing datasemver dvc: a panel reading Suggested bump MINOR from HEAD^ to the working tree, and a table listing data/ventas.csv as modified, going from 1.4.2 to 1.5.0 with three classified changes.">
 </p>
 

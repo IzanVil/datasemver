@@ -575,3 +575,28 @@ def test_schema_only_answers_the_breaking_question(tmp_path):
 
     assert payload["bump"] == "major"
     assert any(c["type"] == "column_removed" for c in payload["diff"]["changes"])
+
+
+def test_diff_warns_before_a_load_that_may_not_fit(monkeypatch, old_csv, new_csv):
+    """Said before reading, on stderr: a run the system kills never reaches a note after it."""
+    monkeypatch.setattr("datasemver.formats.memory.physical_memory", lambda: 1)
+    result = run("diff", str(old_csv), str(new_csv), "--json")
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["bump"] == "major"
+    warning = " ".join(result.stderr.split())
+    assert "--engine duckdb" in warning
+    assert old_csv.name in warning and new_csv.name in warning
+
+
+def test_diff_says_nothing_about_memory_when_the_load_fits(old_csv, new_csv):
+    result = run("diff", str(old_csv), str(new_csv))
+    assert result.exit_code == 0
+    assert "--engine duckdb" not in result.stderr
+
+
+def test_profile_warns_before_a_load_that_may_not_fit(monkeypatch, tmp_path, old_csv):
+    monkeypatch.setattr("datasemver.formats.memory.physical_memory", lambda: 1)
+    result = run("profile", str(old_csv), "--output", str(tmp_path / "old.profile.json"))
+    assert result.exit_code == 0
+    assert "--engine duckdb" in " ".join(result.stderr.split())
+    assert (tmp_path / "old.profile.json").exists()

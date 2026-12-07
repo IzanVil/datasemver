@@ -566,6 +566,14 @@ answer a question nobody asked, and these two read less than the library does â€
 database table refused by name rather than quietly handed back. `--key` is refused too: matching
 rows needs the rows, which is the one thing these engines never load.
 
+What `diff` and `profile` do instead is say so. Before reading a file the default engine would
+load, they estimate what loading it can take: six times a CSV, sixteen times a gzipped one,
+eight times the size a Parquet footer declares decoded. If that is more than half the memory
+of the machine, a warning on stderr names the file and this engine. It comes before the read,
+because a run the system kills for memory never prints anything after. It says nothing under
+`--key`, for a Parquet read with `--schema-only`, or for a format these engines do not read,
+and the report on stdout, JSON included, is the same either way.
+
 `DATASEMVER_ENGINE` sets the default for a shell or a CI job, and `--engine` overrides it. Every
 caller that profiles through the library obeys it, the DVC integration included; the dashboard
 does not, because it reads uploads capped at 25 MB. `DATASEMVER_DUCKDB_MEMORY_LIMIT` caps what

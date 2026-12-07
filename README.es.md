@@ -585,6 +585,14 @@ Excel o una tabla de base de datos rechazados por su nombre en lugar de devuelto
 otro camino. `--key` también se rechaza: emparejar filas necesita las filas, que es lo único que
 estos motores nunca cargan.
 
+Lo que hacen `diff` y `profile` en su lugar es decirlo. Antes de leer un fichero que el motor
+por defecto cargaría, estiman lo que puede costar cargarlo: seis veces un CSV, dieciséis veces
+uno comprimido con gzip, ocho veces el tamaño descomprimido que declara el pie de un Parquet. Si
+pasa de la mitad de la memoria de la máquina, un aviso en stderr nombra el fichero y este motor.
+Sale antes de leer, porque una ejecución que el sistema mata por memoria ya no imprime nada
+después. No dice nada con `--key`, con un Parquet leído con `--schema-only` ni con un formato que
+estos motores no leen, y el informe en stdout, JSON incluido, es el mismo en cualquier caso.
+
 `DATASEMVER_ENGINE` fija el motor por defecto de una shell o de un job de CI, y `--engine` tiene
 prioridad. Lo obedece todo lo que perfila a través de la librería, la integración con DVC
 incluida; el panel no, porque lee subidas limitadas a 25 MB. `DATASEMVER_DUCKDB_MEMORY_LIMIT`

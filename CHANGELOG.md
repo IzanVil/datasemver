@@ -9,6 +9,14 @@ This project follows [Semantic Versioning](https://semver.org).
 ## [Unreleased]
 
 ### Minor
+- `diff` and `profile` warn before a load that may not fit. The default engine loads a dataset
+  at several times its size, and when that is more than the machine has, the system kills the
+  run partway with nothing said about why. Before reading a CSV, TSV or Parquet file, they now
+  estimate the load from its size -- for Parquet, from the decoded size its footer declares --
+  and past half the machine's memory a warning on stderr names the file and `--engine duckdb`,
+  which profiles it without loading it. The engine is still never switched for you, the
+  warning stays quiet under `--key` and for a Parquet read with `--schema-only`, and stdout is
+  unchanged.
 - A comparison says what it did not do. The report carries `diff.notes`, a list of sentences
   that change no bump, and the command line, the dashboard and the pull request comment show
   them under the changes. The first is the rename ceiling below: it was a Python warning,

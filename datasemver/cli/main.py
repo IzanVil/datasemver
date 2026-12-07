@@ -24,6 +24,7 @@ from datasemver.formats.loader import (
     load_schema,
     resolve_engine,
 )
+from datasemver.formats.memory import memory_warning
 from datasemver.integrations import dvc as dvc_integration
 from datasemver.rules.engine import (
     EVALUATION_ORDER,
@@ -166,13 +167,16 @@ def diff(
         # engine that ran and not the flag that was typed: `DATASEMVER_ENGINE` chooses one just
         # as much as `--engine` does.
         chosen = resolve_engine(engine.value if engine else None)
+        keys = list(key) if key else None
+        for source in (old, new):
+            _warn_about_memory(source, chosen, schema_only=schema_only, key=keys)
         report = analyze(
             old,
             new,
             rules=rules,
             current_version=current_version,
             schema_only=schema_only,
-            key=list(key) if key else None,
+            key=keys,
             engine=chosen.value,
         )
     except (FileNotFoundError, ValueError, RuleError, InvalidVersionError) as error:
@@ -198,6 +202,19 @@ def diff(
         _render_report(report, output, chosen, sidecar)
 
     _apply_gate(report.bump, fail_on)
+
+
+def _warn_about_memory(
+    source: str | Path, engine: Engine, schema_only: bool, key: list[str] | None = None
+) -> None:
+    """Say before reading when the default engine may need more memory than there is.
+
+    Before, and on stderr: a run the system kills for memory never reaches anything printed
+    after it, and the report on stdout, JSON included, stays exactly what it was.
+    """
+    message = memory_warning(source, engine.value, schema_only=schema_only, key=key)
+    if message is not None:
+        error_console.print(f"[bold yellow]warning:[/] {escape(message)}")
 
 
 def _gate_refuses(bump: Severity | None, fail_on: Severity | None) -> bool:
@@ -473,6 +490,7 @@ def profile(
     """
     try:
         chosen = resolve_engine(engine.value if engine else None)
+        _warn_about_memory(source, chosen, schema_only=schema_only)
         schema = load_schema(source, schema_only=schema_only, engine=chosen.value)
     except (FileNotFoundError, ValueError, ProfileError) as error:
         error_console.print(f"[bold red]error:[/] {escape(str(error))}")

@@ -139,6 +139,13 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- A JSON column that holds a list somewhere other than its first value is profiled instead of
+  failing with `unhashable type: 'list'`. Whether a column held arrays, and so had to be
+  profiled as text, was read from its first value, which is sound for Parquet and Feather,
+  where a column is one type, and not for JSON, where each record writes what it likes: a
+  column that opened with `true` and held `[1, 2]` further down reached the count of distinct
+  values with the list still in it. The count is now simply tried, and a column it refuses
+  is read as text, as a column of lists already was.
 - Reading a JSON dataset takes a third of the memory it did, and a little less time. The file
   was parsed into one list of every record, then flattened into a dataframe, and the list --
   a Python object for every record and every value -- was the larger copy by far: a JSON

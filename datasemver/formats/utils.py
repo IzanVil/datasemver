@@ -124,14 +124,23 @@ def profile_column(series: pd.Series, name: str) -> ColumnStats:
     # as a traceback on a file nobody would call malformed. Refusing such a dataset was the
     # other option and a column of tags is not a broken dataset: read as text, it still
     # reports the cardinality and the balance that a comparison is about to compare.
-    if _holds_arrays(non_null):
+    #
+    # Asked of every value, by letting `nunique` try, rather than of the first one. An Arrow
+    # column is one type throughout, but a JSON one is whatever each record wrote: a column
+    # that opened with `true` and held a list further down got past a look at its first value
+    # and failed here all the same. Trying costs nothing on a column that hashes, which is
+    # nearly every column; the text is only made for one that does not.
+    try:
+        cardinality = int(non_null.nunique())
+    except TypeError:
         non_null = non_null.astype(str)
+        cardinality = int(non_null.nunique())
     stats = ColumnStats(
         name=name,
         dtype=canonical_dtype(series),
         row_count=total,
         null_ratio=0.0 if total == 0 else round(1 - len(non_null) / total, 6),
-        cardinality=int(non_null.nunique()),
+        cardinality=cardinality,
     )
     if non_null.empty:
         return stats
@@ -165,22 +174,6 @@ def profile_column(series: pd.Series, name: str) -> ColumnStats:
                 stats.categories = sorted(counts.index)
             stats.category_counts = _bounded_counts(counts)
     return stats
-
-
-def _holds_arrays(values: pd.Series) -> bool:
-    """Whether the values are of a kind `hash` refuses, which is what profiling needs.
-
-    Read from the first one, as `_holds_mappings` does for structs: a column is one type in
-    every format this reads, and paying for a scan to confirm it would cost more than the
-    question is worth.
-    """
-    if values.empty:
-        return False
-    try:
-        hash(values.iloc[0])
-    except TypeError:
-        return True
-    return False
 
 
 def _profile_moments(stats: ColumnStats, non_null: pd.Series) -> None:

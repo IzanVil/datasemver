@@ -180,6 +180,44 @@ def test_a_json_array_column_is_profiled_as_text(tmp_path):
     assert tags.null_ratio == 0.0
 
 
+@pytest.mark.parametrize(
+    "values",
+    [
+        ["true", "[1, 2]", "false", "[1, 2]"],
+        ['"a"', '["a"]', '"b"', "null"],
+        ["1", "2", "[3]", "[[4], 5]"],
+    ],
+    ids=["after-a-boolean", "after-text", "after-numbers"],
+)
+def test_a_json_column_where_a_list_comes_later_is_profiled_as_text(tmp_path, values):
+    """JSON does not keep a column to one type, so the first value cannot speak for the rest.
+
+    Deciding from the first value let a column that opened with `true` reach `nunique`
+    holding a list further down, and the profile failed with `unhashable type: 'list'`.
+    """
+    path = tmp_path / "mixed.json"
+    rows = ", ".join(f'{{"id": {i}, "p": {value}}}' for i, value in enumerate(values))
+    path.write_text(f"[{rows}]", encoding="utf-8")
+
+    p = load_schema(path).columns["p"]
+
+    assert p.dtype == "string"
+    non_null = [value for value in values if value != "null"]
+    assert p.cardinality == len(set(non_null))
+
+
+def test_a_dataset_with_a_mixed_list_column_can_be_compared(tmp_path):
+    """End to end, the way it failed: the command, not one statistic."""
+    old = tmp_path / "old.json"
+    new = tmp_path / "new.json"
+    old.write_text('[{"id": 1, "p": true}, {"id": 2, "p": false}]', encoding="utf-8")
+    new.write_text('[{"id": 1, "p": true}, {"id": 2, "p": [1, 2]}]', encoding="utf-8")
+
+    report = analyze(old, new)
+
+    assert report.bump is not None
+
+
 @pytest.mark.parametrize("suffix", [".parquet", ".feather"])
 def test_an_arrow_list_column_is_profiled_as_text(tmp_path, suffix):
     """The same column read from Arrow arrives as a numpy array, which `hash` refuses too."""

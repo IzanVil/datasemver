@@ -139,6 +139,16 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- Reading a JSON dataset takes a third of the memory it did, and a little less time. The file
+  was parsed into one list of every record, then flattened into a dataframe, and the list --
+  a Python object for every record and every value -- was the larger copy by far: a JSON
+  array took 9.9 times its size to profile and a JSON Lines file 12.7. Records now become a
+  dataframe 20,000 at a time, JSON Lines is read a line at a time without holding the file,
+  and both take 2.7 times. The result is the frame reading it whole gave, types included: a
+  column whose batches disagree, whole numbers in one and text in another, is typed again
+  over all of its values, so a `5` does not come back as `5.0`. Checked against the previous
+  reader on 3,000 generated files, with every profile identical. A JSON file that does not
+  parse is now refused by name, and a JSON Lines file by the line that broke.
 - The readme's six captures are screenshots of the real thing now: the four terminal ones are a
   Konsole window running the command, and the two of the dashboard a Firefox window, tab and
   address bar included. They were drawn from SVG renders and headless crops, which showed the

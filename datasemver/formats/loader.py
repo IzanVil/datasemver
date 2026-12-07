@@ -6,9 +6,10 @@ import gzip
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from enum import Enum
 from pathlib import Path
+from typing import TextIO
 
 import pandas as pd
 
@@ -452,35 +453,232 @@ def _count_outside_quotes(line: str, delimiter: str) -> int:
     return count
 
 
-def _read_json(path: Path) -> pd.DataFrame:
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        return pd.DataFrame()
+# How many records become a dataframe at a time. Parsing the whole file into one list first
+# held every row as Python objects -- a dict per record and an object per value, by far the
+# larger copy -- beside the frame built from them: reading took 9.9 times the file for an
+# array and 12.7 for JSON Lines. A batch at a time, those objects never outnumber this.
+JSON_BATCH = 20_000
 
+_NOT_RECORDS = "is not a list of JSON objects, which is what a dataset is"
+
+# What JSON itself counts as whitespace, which is less than Python's `str.isspace`.
+_JSON_SPACE = re.compile(r"[ \t\n\r]*")
+_ARRAY_NEXT = re.compile(r"[ \t\n\r]*([,\]])[ \t\n\r]*")
+
+
+def _read_json(path: Path) -> pd.DataFrame:
+    """Read a JSON array of objects, or JSON Lines, a batch of records at a time.
+
+    Each batch becomes typed columns as soon as it is read, so the records it came from can
+    go. Read in batches, a file has to give the frame it gave read whole, and pandas types a
+    batch by what that batch holds: a column of whole numbers with a gap becomes floats, and
+    one with nothing but nulls becomes objects. Joined to a batch where the same column holds
+    text, `5` would have read `5.0`. So a column is kept typed only where its type lost
+    nothing, the original values are kept where it did, and a column whose batches disagree
+    is typed once more over all of its values, the way the whole file would have been.
+    """
+    lengths: list[int] = []
+    # Per column, one entry per batch: the values and whether they are the originals, or
+    # None for a batch in which no record had the column.
+    pieces: dict[str, list[tuple[pd.Series, bool] | None]] = {}
     try:
-        records = _parse_json_document(text)
-        if not isinstance(records, list):
-            records = [records]
-        # Checked here rather than left to pandas, which refuses `[1, 2]` in one version and
-        # returns a frame of it in another.
-        if not all(record is None or isinstance(record, dict) for record in records):
-            raise DatasetReadError(
-                f"{path.name} is not a list of JSON objects, which is what a dataset is"
-            )
-        return pd.json_normalize(records, sep=NESTED_SEPARATOR)
+        for batch in _json_batches(path):
+            # Checked here rather than left to pandas, which refuses `[1, 2]` in one version
+            # and returns a frame of it in another.
+            if not all(record is None or isinstance(record, dict) for record in batch):
+                raise DatasetReadError(f"{path.name} {_NOT_RECORDS}")
+            flat = [_flat_record(record) for record in batch]
+            typed = pd.DataFrame(flat)
+            for name in typed.columns:
+                pieces.setdefault(name, [None] * len(lengths)).append(
+                    _json_piece(typed[name], name, flat)
+                )
+            lengths.append(len(flat))
+            for parts in pieces.values():
+                if len(parts) < len(lengths):
+                    parts.append(None)
     except RecursionError as error:
         # Brackets all the way down are a few kilobytes that ask for a stack no parser has.
         raise DatasetReadError(f"{path.name} is nested too deeply to read") from error
     except TypeError as error:
-        # Valid JSON that is not records -- `[1, 2]`, `[[1], [2]]`, `42` -- reaches here as
-        # pandas' own complaint about the type of an item, which names no file.
-        raise DatasetReadError(
-            f"{path.name} is not a list of JSON objects, which is what a dataset is"
-        ) from error
+        # Valid JSON that is not records can still reach pandas as its own complaint about
+        # the type of an item, which names no file.
+        raise DatasetReadError(f"{path.name} {_NOT_RECORDS}") from error
+    except json.JSONDecodeError as error:
+        raise DatasetReadError(f"{path.name} is not valid JSON: {error}") from error
+
+    if not lengths:
+        return pd.DataFrame()
+    rows = pd.RangeIndex(sum(lengths))
+    if not pieces:
+        # Records with nothing in them are still rows, as they are to pandas.
+        return pd.DataFrame(index=rows, columns=pd.Index([]))
+    columns = {name: _json_column(pieces.pop(name), lengths) for name in list(pieces)}
+    return pd.DataFrame(columns, index=rows)
 
 
-def _parse_json_document(text: str) -> object:
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return [json.loads(line) for line in text.splitlines() if line.strip()]
+def _flat_record(record: object) -> dict[str, object]:
+    """A record with its nested objects spread into dotted names, as `pd.json_normalize` does.
+
+    The same order too, which decides the order of the columns: the plain values first, then
+    the nested ones. An empty nested object contributes nothing, and a null record is a row
+    with nothing in it.
+    """
+    if not isinstance(record, dict):
+        return {}
+    for value in record.values():
+        if isinstance(value, dict):
+            break
+    else:
+        return record  # already flat, which is most records: nothing to copy
+    flat = {name: value for name, value in record.items() if not isinstance(value, dict)}
+    for name, value in record.items():
+        if isinstance(value, dict):
+            _spread(value, name, flat)
+    return flat
+
+
+def _spread(nested: dict[str, object], prefix: str, into: dict[str, object]) -> None:
+    for name, value in nested.items():
+        dotted = f"{prefix}{NESTED_SEPARATOR}{name}"
+        if isinstance(value, dict):
+            _spread(value, dotted, into)
+        else:
+            into[dotted] = value
+
+
+def _json_piece(
+    column: pd.Series, name: str, flat: list[dict[str, object]]
+) -> tuple[pd.Series, bool]:
+    """One batch's values for a column: typed when the type lost nothing, else the originals.
+
+    It loses something in two cases. Floats that were whole numbers, where a gap or a decimal
+    beside them made pandas widen the integers; and a column with no value at all, typed as
+    objects or floats by whether its nulls were written or the key was left out.
+    """
+    widened = column.dtype.kind == "f" and any(type(row.get(name)) is int for row in flat)
+    if widened or column.isna().all():
+        original = pd.Series([row.get(name, float("nan")) for row in flat], dtype=object)
+        return original, True
+    return column.reset_index(drop=True), False
+
+
+def _json_column(parts: list[tuple[pd.Series, bool] | None], lengths: list[int]) -> pd.Series:
+    """A column joined from its batches, typed as the whole file would have typed it.
+
+    Batches that agree on a type, all of them typed, are joined as they are: that is the type
+    the whole column would have taken. Anything else is typed again over every value, through
+    the same constructor that typed each batch, with a missing value as the gap pandas itself
+    leaves for a key a record does not have.
+    """
+    present = [part for part in parts if part is not None]
+    if (
+        len(present) == len(parts)
+        and not any(original for _, original in present)
+        and len({values.dtype for values, _ in present}) == 1
+    ):
+        if len(present) == 1:
+            return present[0][0]
+        return pd.concat([values for values, _ in present], ignore_index=True)
+
+    gap = float("nan")
+    values: list[object] = []
+    for part, length in zip(parts, lengths, strict=True):
+        if part is None:
+            values.extend([gap] * length)
+        else:
+            values.extend(part[0].to_numpy(dtype=object))
+    retyped = pd.DataFrame([(value,) for value in values], columns=["value"])
+    return retyped["value"]
+
+
+def _json_batches(path: Path) -> Iterator[list[object]]:
+    """The values of a JSON dataset, up to `JSON_BATCH` of them at a time.
+
+    A file that opens with `[` is one array, read an element at a time. Anything else is JSON
+    Lines, one value per line, read a line at a time without holding the file -- unless its
+    first line does not parse on its own, which is a single object written over several
+    lines, and that is read as one document.
+    """
+    with path.open(encoding="utf-8") as handle:
+        first = _first_character(handle)
+    if first is None:
+        return
+    values = _array_values(path) if first == "[" else _line_values(path)
+    batch: list[object] = []
+    for value in values:
+        batch.append(value)
+        if len(batch) >= JSON_BATCH:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
+
+
+def _first_character(handle: TextIO) -> str | None:
+    """The first character that is not whitespace, or None for a file with nothing in it."""
+    while chunk := handle.read(65536):
+        content = chunk.lstrip()
+        if content:
+            return content[0]
+    return None
+
+
+def _array_values(path: Path) -> Iterator[object]:
+    """The elements of a file holding one JSON array, decoded one at a time.
+
+    The text is held, at its own size; what is not built is the list of every element,
+    which costs several times that.
+    """
+    text = path.read_text(encoding="utf-8")
+    decoder = json.JSONDecoder()
+    index = _past_space(text, text.index("[") + 1)
+    if text.startswith("]", index):
+        index += 1
+    else:
+        while True:
+            value, index = decoder.raw_decode(text, index)
+            yield value
+            # One match for what follows a value: the comma before the next, or the bracket
+            # that closes the array, with any whitespace around it.
+            after = _ARRAY_NEXT.match(text, index)
+            if after is None:
+                raise json.JSONDecodeError("Expecting ',' delimiter", text, index)
+            index = after.end()
+            if after.group(1) == "]":
+                break
+    if _past_space(text, index) < len(text):
+        raise json.JSONDecodeError("Extra data", text, index)
+
+
+def _past_space(text: str, index: int) -> int:
+    match = _JSON_SPACE.match(text, index)
+    assert match is not None  # `*` matches the empty string anywhere
+    return match.end()
+
+
+def _line_values(path: Path) -> Iterator[object]:
+    """The values of a JSON Lines file, read a line at a time.
+
+    A first line that does not parse alone is a single object written over several lines, so
+    the file is read as one document instead. A later line that does not parse is an error,
+    named by its line number, since the position JSON gives is within that line.
+    """
+    with path.open(encoding="utf-8") as handle:
+        first = True
+        for number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                value = json.loads(line)
+            except json.JSONDecodeError as error:
+                if first:
+                    break
+                raise DatasetReadError(
+                    f"{path.name} is not valid JSON: {error.msg} on line {number}"
+                ) from error
+            first = False
+            yield value
+        else:
+            return
+    yield json.loads(path.read_text(encoding="utf-8"))

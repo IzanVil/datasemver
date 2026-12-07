@@ -747,3 +747,155 @@ def test_json_that_is_not_records_is_refused_by_name_not_by_pandas(tmp_path, tex
 
     with pytest.raises(DatasetReadError, match=r"shape\.json is not a list of JSON objects"):
         load_frame(path)
+
+
+# Records chosen to differ between batches in every way a batch can: a column that is null
+# for a whole batch, one null in every record, keys that appear late, a nested key that is
+# an object in one record and a plain value in another, and a record that is null itself.
+_AWKWARD_RECORDS = [
+    {"id": 1, "age": 30, "name": "Ana", "plan": None, "user": {"city": "Madrid"}},
+    {"id": 2, "age": 41, "name": "Luis", "plan": None, "user": {"city": "Bilbao"}},
+    {"id": 3, "age": None, "name": None, "plan": None, "user": None},
+    {"id": 4, "age": None, "name": None, "plan": None},
+    None,
+    {"id": 6, "age": 25, "name": "Eva", "plan": None, "active": True, "user": "unknown"},
+    {"id": 7, "age": 52.5, "name": "Iker", "plan": None, "active": False, "tags": ["a", "b"]},
+]
+
+
+def _read_whole(records):
+    """What reading a JSON dataset meant before it was read a batch at a time."""
+    return infer_types(pd.json_normalize(records, sep="."))
+
+
+@pytest.mark.parametrize("batch", [1, 2, 3, 100])
+@pytest.mark.parametrize("lines", [False, True])
+def test_json_read_in_batches_is_the_json_read_whole(tmp_path, monkeypatch, batch, lines):
+    import json
+
+    monkeypatch.setattr("datasemver.formats.loader.JSON_BATCH", batch)
+    path = tmp_path / ("data.jsonl" if lines else "data.json")
+    if lines:
+        path.write_text("\n".join(json.dumps(r) for r in _AWKWARD_RECORDS) + "\n", "utf-8")
+    else:
+        path.write_text(json.dumps(_AWKWARD_RECORDS, indent=2), encoding="utf-8")
+
+    pd.testing.assert_frame_equal(load_frame(path), _read_whole(_AWKWARD_RECORDS))
+
+
+def test_no_more_than_a_batch_of_json_records_is_held_at_once(tmp_path, monkeypatch):
+    """The point of the batches: the rows never all exist as Python objects together."""
+    import json
+
+    from datasemver.formats import loader
+
+    sizes = []
+    batches = loader._json_batches
+
+    def spy(path):
+        for batch in batches(path):
+            sizes.append(len(batch))
+            yield batch
+
+    monkeypatch.setattr(loader, "JSON_BATCH", 3)
+    monkeypatch.setattr(loader, "_json_batches", spy)
+    for name, text in [
+        ("rows.json", json.dumps([{"n": i} for i in range(10)])),
+        ("rows.jsonl", "".join(json.dumps({"n": i}) + "\n" for i in range(10))),
+    ]:
+        sizes.clear()
+        path = tmp_path / name
+        path.write_text(text, encoding="utf-8")
+        assert load_frame(path)["n"].tolist() == list(range(10))
+        assert sizes == [3, 3, 3, 1]
+
+
+def test_a_json_object_written_over_several_lines_is_one_row(tmp_path):
+    path = tmp_path / "data.json"
+    path.write_text('{\n  "id": 1,\n  "score": 10\n}\n', encoding="utf-8")
+
+    frame = load_frame(path)
+
+    assert len(frame) == 1
+    assert list(frame.columns) == ["id", "score"]
+
+
+def test_json_lines_skip_blank_lines(tmp_path):
+    path = tmp_path / "data.jsonl"
+    path.write_text('{"id": 1}\n\n   \n{"id": 2}\n', encoding="utf-8")
+
+    assert load_frame(path)["id"].tolist() == [1, 2]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{not json at all",
+        '[{"id": 1}, {"id": 2}',
+        '[{"id": 1},]',
+        '[{"id": 1}] trailing',
+        '{"id": 1}\n{"id": \n',
+    ],
+)
+def test_json_that_does_not_parse_is_refused_by_name(tmp_path, text):
+    from datasemver.formats.loader import DatasetReadError
+
+    path = tmp_path / "broken.json"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(DatasetReadError, match=r"broken\.json is not valid JSON"):
+        load_frame(path)
+
+
+def _same_frame(got, want):
+    """Equal, dtypes included, with a null spelled `None` the same as one spelled `NaN`.
+
+    A batch typed as text or floats keeps a null as `NaN` where the whole file, typed as
+    objects, kept the `None` that was written. Pandas reads both as missing, and so does
+    every statistic in a profile.
+    """
+    assert list(got.dtypes) == list(want.dtypes)
+    pd.testing.assert_frame_equal(
+        got.astype(object).where(got.notna(), None),
+        want.astype(object).where(want.notna(), None),
+    )
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_json_read_in_batches_is_the_json_read_whole(tmp_path, monkeypatch, seed):
+    """The awkward cases above are the ones thought of; these are a few hundred more."""
+    import json
+    import random
+
+    chooser = random.Random(seed)
+    kinds = [
+        lambda: chooser.randint(-5, 5),
+        lambda: round(chooser.uniform(-1, 1), 3),
+        lambda: chooser.choice(["a", "b", "1", "2024-01-01", "true"]),
+        lambda: chooser.choice([True, False]),
+        lambda: None,
+        lambda: {"x": chooser.randint(0, 3)},
+        lambda: {},
+        lambda: chooser.choice([2**70, 5.0, -0.0]),
+    ]
+    # Each column keeps to a few kinds, the way real columns do, and is sometimes absent.
+    plan = {name: chooser.sample(kinds, chooser.choice([1, 1, 2, 3])) for name in "pqrstu"}
+    records = [
+        None
+        if chooser.random() < 0.05
+        else {
+            name: chooser.choice(makers)()
+            for name, makers in plan.items()
+            if chooser.random() < 0.8
+        }
+        for _ in range(chooser.choice([1, 5, 60]))
+    ]
+    monkeypatch.setattr("datasemver.formats.loader.JSON_BATCH", chooser.choice([1, 3, 7, 25]))
+    for lines in (False, True):
+        path = tmp_path / ("data.jsonl" if lines else "data.json")
+        if lines:
+            path.write_text("\n".join(json.dumps(r) for r in records), encoding="utf-8")
+        else:
+            path.write_text(json.dumps(records), encoding="utf-8")
+
+        _same_frame(load_frame(path), _read_whole(records))

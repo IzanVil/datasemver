@@ -88,7 +88,9 @@ The six images in both READMEs are screenshots of real windows: a terminal runni
 command, and a browser on the dashboard, each with its frame and title bar. Nothing
 regenerates them, so retake one by hand whenever the output it shows changes, and keep the
 rest of the set alike: an English locale, a prompt that is a bare `$` with no user, host or
-path, the window's frame in the shot, and a terminal wide enough that no table wraps.
+path, the window's frame in the shot, a terminal wide enough that no table wraps, and a screen
+scaled to 200%, so each image has twice the pixels it is shown at and stays sharp on a
+high-density display.
 
 | Image | Run in | Command |
 | --- | --- | --- |
@@ -117,8 +119,8 @@ no rules file: the comparison `cli-diff.png` shows. `dashboard-report.png` runs 
 of the page to the end of the changes table, and `dashboard-columns.png` from the column
 table to the end of the changelog entry.
 
-Each image goes in `docs/assets/` under the same name, and the READMEs show it at its own
-width, or at 880 if it is wider. Check that its `alt` text, in both READMEs, still describes
+Each image goes in `docs/assets/` under the same name, and the READMEs show it at half its
+pixel width, or at 880 if that is wider. Check that its `alt` text, in both READMEs, still describes
 what the new image shows. The images are referenced by absolute URL and kept out of the sdist.
 
 ## Checks

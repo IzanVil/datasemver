@@ -159,8 +159,9 @@ This project follows [Semantic Versioning](https://semver.org).
 - The readme's six captures are screenshots of the real thing now: the four terminal ones are a
   Konsole window running the command, and the two of the dashboard a Firefox window, tab and
   address bar included. They were drawn from SVG renders and headless crops, which showed the
-  output but not what running it looks like. `cli-rules` and `cli-dvc` are shown at their own
-  width so their text is not scaled.
+  output but not what running it looks like. They are taken on a screen scaled to 200%, so
+  their text stays sharp on a high-density display, and `cli-rules` and `cli-dvc` are shown at
+  exactly half their pixel width so their text is not scaled any further.
 - `scripts/capture_cli.py` and `scripts/capture_dashboard.py` are gone, with the SVGs the first
   wrote and three images no readme shows (`cli-hero.png`, `dashboard-verdict.png` and
   `dashboard-phone.png`). They drew the old captures, and run now they would have replaced the

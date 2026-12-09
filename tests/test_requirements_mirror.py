@@ -15,14 +15,10 @@ test that would is replaced by one pinning that they differ on purpose.
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
-
-# `tomllib` is the standard library's TOML reader from 3.11 on. The test matrix still carries
-# 3.10, where it does not exist and there is nothing to fall back to without adding a
-# dependency; the drift this guards is caught on the five newer rows, which is enough.
-tomllib = pytest.importorskip("tomllib")
 
 ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]

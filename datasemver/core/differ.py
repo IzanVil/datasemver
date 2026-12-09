@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from datasemver.core.models import (
     Change,
@@ -411,7 +411,7 @@ def _moment(value: float | None) -> str:
     """An epoch second as the date it is, because that is what the reader recognises."""
     if value is None:
         return "-"
-    stamp = datetime.fromtimestamp(value, tz=timezone.utc)
+    stamp = datetime.fromtimestamp(value, tz=UTC)
     return stamp.strftime("%Y-%m-%d %H:%M:%S").removesuffix(" 00:00:00")
 
 

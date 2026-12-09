@@ -26,12 +26,12 @@ jobs:
       # a check of it. Nine jobs instead of fifteen keeps the feedback quick.
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         include:
-          - { os: macos-latest, python-version: "3.10" }
-          - { os: macos-latest, python-version: "3.14" }
-          - { os: windows-latest, python-version: "3.10" }
-          - { os: windows-latest, python-version: "3.14" }
+          - { os: macos-latest, python-version: "3.11" }
+          - { os: macos-latest, python-version: "3.15" }
+          - { os: windows-latest, python-version: "3.11" }
+          - { os: windows-latest, python-version: "3.15" }
 
     steps:
       - name: Check out the repository

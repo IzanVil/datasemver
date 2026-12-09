@@ -11,7 +11,7 @@
 
 [![Tests](https://github.com/IzanVil/datasemver/actions/workflows/tests.yml/badge.svg)](https://github.com/IzanVil/datasemver/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/datasemver.svg)](https://pypi.org/project/datasemver/)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://www.python.org/downloads/)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-blue.svg)](https://www.python.org/downloads/)
 [![Platforms](https://img.shields.io/badge/tested%20on-Linux%20%7C%20macOS%20%7C%20Windows-blue.svg)](https://github.com/IzanVil/datasemver/actions/workflows/tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green.svg)](https://github.com/IzanVil/datasemver/blob/main/LICENSE)
 
@@ -111,7 +111,7 @@ writes them, because those are the differences that do not show up on one machin
 the library reads or writes names its encoding, so a Windows default of cp1252 never gets a
 say.
 
-Requires Python 3.10 or newer. The package ships typed (`py.typed`), so type checkers see
+Requires Python 3.11 or newer. The package ships typed (`py.typed`), so type checkers see
 the annotations of every public function.
 
 ### Without Python

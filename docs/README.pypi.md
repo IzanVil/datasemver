@@ -3,7 +3,7 @@
 # DataSemver
 
 [![PyPI](https://img.shields.io/pypi/v/datasemver.svg)](https://pypi.org/project/datasemver/)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://www.python.org/downloads/)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-blue.svg)](https://www.python.org/downloads/)
 [![Platforms](https://img.shields.io/badge/tested%20on-Linux%20%7C%20macOS%20%7C%20Windows-blue.svg)](https://github.com/IzanVil/datasemver/actions/workflows/tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
@@ -24,7 +24,7 @@ pip install "datasemver[web]"       # adds the dashboard
 pipx install datasemver             # standalone command
 ```
 
-Python 3.10 or newer. The package ships typed, so `py.typed` annotations reach type
+Python 3.11 or newer. The package ships typed, so `py.typed` annotations reach type
 checkers.
 
 ## Use it

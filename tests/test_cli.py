@@ -1,5 +1,5 @@
 import json
-import re
+import tomllib
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -203,15 +203,10 @@ def test_without_arguments_the_help_is_shown():
 
 
 def test_the_declared_version_matches_the_packaging_metadata():
-    """`__version__` and `pyproject.toml` drift apart silently; the release flow needs both.
-
-    Parsed with a regex rather than `tomllib`, which the supported 3.10 does not ship.
-    """
+    """`__version__` and `pyproject.toml` drift apart silently; the release flow needs both."""
     pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
-    declared = re.search(r'(?m)^version = "([^"]+)"', pyproject)
 
-    assert declared is not None
-    assert datasemver.__version__ == declared.group(1)
+    assert datasemver.__version__ == tomllib.loads(pyproject)["project"]["version"]
 
 
 def test_square_brackets_in_an_error_reach_the_terminal(old_csv, new_csv, monkeypatch):

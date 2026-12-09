@@ -22,7 +22,7 @@ datasemver diff tests/fixtures/old.csv tests/fixtures/new.csv
 pytest
 ```
 
-Python 3.10 or newer is required. CI runs the suite on Linux across every supported version
+Python 3.11 or newer is required. CI runs the suite on Linux across every supported version
 and on macOS and Windows at both ends of the range, because this library reads files, sniffs
 line endings and shells out to git, and those differ by platform. `.gitattributes` pins text
 files to LF so a Windows checkout does not rewrite the fixtures and leave the suite measuring
@@ -35,7 +35,7 @@ sources.
 ## What happens to a pull request
 
 `main` is protected. A change reaches it through a pull request, and the pull request cannot
-merge until the suite passes on every supported platform: Linux across Python 3.10 to 3.14,
+merge until the suite passes on every supported platform: Linux across Python 3.11 to 3.15,
 and macOS and Windows at both ends of that range, plus the lint, format and type checks.
 Eleven checks in total, and the branch has to be up to date with `main` before it merges, so
 what CI proved is what lands.

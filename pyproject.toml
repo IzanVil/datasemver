@@ -9,7 +9,7 @@ description = "Semantic versioning for datasets: diff two dataset versions and g
 # The project page has to stand on its own: the repository it would otherwise link
 # to and pull images from is not always public, and a broken page outlives that.
 readme = "docs/README.pypi.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Izan Vilchez", email = "izanvilchez6@gmail.com" }]
@@ -29,11 +29,11 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Information Analysis",
     "Topic :: Software Development :: Version Control",
     "Topic :: Utilities",
@@ -44,8 +44,8 @@ dependencies = [
     # Reading data no one vouched for is the point of this library, so the floor sits above
     # every advisory against pyarrow: CVE-2023-47248 (critical, code execution from a
     # malicious Parquet file, fixed in 14.0.1), CVE-2024-52338 (17.0.0) and CVE-2026-25087
-    # (23.0.1). 23.0.1 still ships wheels for 3.10 to 3.14, so this costs no supported
-    # Python version.
+    # (23.0.1). Every supported Python version has wheels at or above it, so this costs none
+    # of them.
     "pyarrow>=23.0.1",
     "pydantic>=2.4",  # CVE-2024-3772, ReDoS
     "pyyaml>=6",
@@ -58,11 +58,10 @@ dev = [
     "pytest>=9.0.3",
     "sqlalchemy>=2.0",  # the SQLite tests need it; no server does  # CVE-2025-71176, tmpdir handling
     "pytest-cov>=4",
-    # The test client's transport. Starlette now wants `httpx2` and warns on `httpx`, but
-    # `httpx2` needs 3.11, and the Starlette floor in the web extra still imports `httpx`:
-    # both are installed where both can be, and `httpx` alone carries 3.10.
+    # The test client's transport. Starlette now wants `httpx2` and warns on `httpx`, but the
+    # Starlette floor in the web extra still imports `httpx`, so both are installed.
     "httpx>=0.27",
-    "httpx2>=2.0; python_version >= '3.11'",
+    "httpx2>=2.0",
     "ruff>=0.6",
     "mypy>=1.11",
     "types-PyYAML>=6",
@@ -150,7 +149,7 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 # Markdown is prose, not source. The formatter reflows the Python blocks inside the
 # READMEs, where the alignment is a reading decision rather than a style violation.
 extend-exclude = ["*.md"]
@@ -170,6 +169,10 @@ select = [
     "PTH",       # pathlib over os.path
     "RUF",
 ]
+# `StrEnum` is what pyupgrade asks for from 3.11 on, and it is not the same class: `str()` and
+# `format()` of a `(str, Enum)` member give `Severity.MAJOR`, of a `StrEnum` member `major`.
+# Switching would change what any message built from one says, so that is a change of its own.
+ignore = ["UP042"]
 
 [tool.ruff.lint.per-file-ignores]
 # `File(...)` and `Form(...)` in a default is how FastAPI declares a parameter; the call is
@@ -177,7 +180,7 @@ select = [
 "datasemver_web/backend/main.py" = ["B008"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 files = ["datasemver", "datasemver_web", "scripts"]
 # The package ships py.typed, so the annotations it advertises have to hold up.
 disallow_untyped_defs = true
@@ -193,7 +196,7 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # DuckDB does ship stubs, and following them reaches numpy's, which use syntax newer than the
-# 3.10 this project is checked against -- so checking our own code would fail on a dependency's
+# 3.11 this project is checked against -- so checking our own code would fail on a dependency's
 # type hints rather than on anything here. Skipped rather than ignored: the names we use from
 # it become `Any`, which is what an unchecked third-party API is.
 module = ["duckdb.*", "_duckdb.*"]

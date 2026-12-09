@@ -8,7 +8,19 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Major
+- Python 3.10 is no longer supported: it reached the end of its life in October 2026 and gets
+  no more security fixes, which matters to a tool that reads files nobody vouched for.
+  `requires-python` is `>=3.11`, so pip on 3.10 keeps installing the last release that ran
+  there instead of this one. Recorded as major because an environment on 3.10 that upgrades
+  stops getting new versions. What 3.10 alone kept in place is gone with it: the `httpx2`
+  marker in the `dev` extra, and the two tests that read `pyproject.toml` without `tomllib`
+  or skipped there.
+
 ### Minor
+- Python 3.15 is tested and declared. It is what the suite already ran on locally, and every
+  dependency resolves there. The matrix runs 3.11 to 3.15 on Linux and both ends of that range
+  on macOS and Windows, and the classifiers and the badge in all three READMEs say the same.
 - `diff` and `profile` warn before a load that may not fit. The default engine loads a dataset
   at several times its size, and when that is more than the machine has, the system kills the
   run partway with nothing said about why. Before reading a CSV, TSV or Parquet file, they now
@@ -198,9 +210,9 @@ This project follows [Semantic Versioning](https://semver.org).
   `paths` was never meant to be. Every argument is now passed as one, and `paths` is split
   here, on whitespace, or one per line when it has several lines -- the way to give a path with
   a space in it.
-- The tests run the dashboard's test client over `httpx2` where it installs, which is what
-  Starlette now asks for and warns without; the `dev` extra and `requirements/dev.txt` carry it
-  from Python 3.11, and `httpx` still serves 3.10, where `httpx2` does not install.
+- The tests run the dashboard's test client over `httpx2`, which is what Starlette now asks
+  for and warns without; the `dev` extra and `requirements/dev.txt` carry it next to `httpx`,
+  which the older Starlette the web extra still allows imports instead.
 - The pull request comment treats what the branch wrote as text. A path, a column heading or a
   version file went into the comment, posted under the repository's own bot, as Markdown: a
   link, an image or an `@` mention of a stranger, and in "Reproduce locally" a path with a

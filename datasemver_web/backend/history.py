@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -80,7 +80,7 @@ def scan_datasets(directory: Path) -> History:
                 filename=path.name,
                 extension=suffix,
                 size_bytes=stats.st_size,
-                modified_at=datetime.fromtimestamp(stats.st_mtime, tz=timezone.utc),
+                modified_at=datetime.fromtimestamp(stats.st_mtime, tz=UTC),
             )
         )
 

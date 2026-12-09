@@ -11,7 +11,7 @@
 
 [![Tests](https://github.com/IzanVil/datasemver/actions/workflows/tests.yml/badge.svg)](https://github.com/IzanVil/datasemver/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/datasemver.svg)](https://pypi.org/project/datasemver/)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://www.python.org/downloads/)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-blue.svg)](https://www.python.org/downloads/)
 [![Platforms](https://img.shields.io/badge/tested%20on-Linux%20%7C%20macOS%20%7C%20Windows-blue.svg)](https://github.com/IzanVil/datasemver/actions/workflows/tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green.svg)](https://github.com/IzanVil/datasemver/blob/main/LICENSE)
 
@@ -113,7 +113,7 @@ Windows, porque son las diferencias que no se ven en una sola máquina. Cada fic
 librería lee o escribe indica su codificación, así que el cp1252 por defecto de Windows nunca
 llega a opinar.
 
-Requiere Python 3.10 o superior. El paquete se distribuye tipado (`py.typed`), así que los
+Requiere Python 3.11 o superior. El paquete se distribuye tipado (`py.typed`), así que los
 verificadores de tipos ven las anotaciones de cada función pública.
 
 ### Sin Python

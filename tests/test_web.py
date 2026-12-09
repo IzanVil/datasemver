@@ -6,8 +6,8 @@ import tracemalloc
 import pytest
 
 pytest.importorskip("fastapi")
-# The test client's transport: `httpx2` where Starlette can use it, `httpx` on 3.10, where
-# `httpx2` does not install.
+# The test client's transport: `httpx2` where Starlette can use it, and `httpx` under the
+# older Starlette the web extra still allows, which predates it.
 if importlib.util.find_spec("httpx2") is None:
     pytest.importorskip("httpx")
 

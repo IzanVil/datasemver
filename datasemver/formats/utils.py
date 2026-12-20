@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable
 
+import numpy as np
 import pandas as pd
 from pandas.api import types as ptypes
 
@@ -150,13 +152,19 @@ def profile_column(series: pd.Series, name: str) -> ColumnStats:
     elif stats.dtype in {"int64", "float64"}:
         numeric = pd.to_numeric(non_null, errors="coerce").dropna()
         if not numeric.empty:
-            stats.mean = float(numeric.mean())
-            stats.std = float(numeric.std(ddof=0))
-            stats.minimum = float(numeric.min())
-            stats.maximum = float(numeric.max())
-            # The column's shape, as eleven numbers. This is what lets a later comparison
-            # measure how the distribution moved instead of only where its centre went.
-            stats.quantiles = [float(value) for value in numeric.quantile(QUANTILE_LEVELS).tolist()]
+            # A column holding `inf` has no mean, and numpy says so on stderr while working
+            # that out; what it found is dropped just below, so the warnings say nothing.
+            with np.errstate(all="ignore"):
+                stats.mean = float(numeric.mean())
+                stats.std = float(numeric.std(ddof=0))
+                stats.minimum = float(numeric.min())
+                stats.maximum = float(numeric.max())
+                # The column's shape, as eleven numbers. This is what lets a later comparison
+                # measure how the distribution moved instead of only where its centre went.
+                stats.quantiles = [
+                    float(value) for value in numeric.quantile(QUANTILE_LEVELS).tolist()
+                ]
+            keep_finite(stats)
     else:
         # A column where nearly every value is distinct is an identifier, not a category,
         # and nothing useful comes of tracking it. Cardinality alone is not the test: a
@@ -177,6 +185,24 @@ def profile_column(series: pd.Series, name: str) -> ColumnStats:
                 # missing from a sample is not a value that was removed.
                 stats.categories = sorted(counts.index)
             stats.category_counts = _bounded_counts(counts)
+    return stats
+
+
+def keep_finite(stats: ColumnStats) -> ColumnStats:
+    """Drop the statistics that came out infinite or not a number.
+
+    A column holding `inf` has an infinite maximum and no mean, and kept as they were they
+    went into profiles and `--json` as `Infinity` and `NaN`, which Python writes and no other
+    JSON parser reads. They compare to nothing useful either: a mean that is not a number
+    moves by not a number. A grid of quantiles is dropped whole if any point of it is lost,
+    since a grid with holes is not a distribution any comparison can read.
+    """
+    for field in ("mean", "std", "minimum", "maximum"):
+        value = getattr(stats, field)
+        if value is not None and not math.isfinite(value):
+            setattr(stats, field, None)
+    if stats.quantiles is not None and not all(math.isfinite(v) for v in stats.quantiles):
+        stats.quantiles = None
     return stats
 
 

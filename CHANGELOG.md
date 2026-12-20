@@ -174,6 +174,12 @@ This project follows [Semantic Versioning](https://semver.org).
   the readme suggests committing. The mode is now kept only for a category, whose values the
   profile holds in its counts anyway, and the duckdb engines skip the pass that only found it.
   The readmes say what a profile does contain, so it can be read before it is committed.
+- `--json` and profiles stay valid JSON when a column holds `inf`. Its infinite maximum and its
+  mean that is not a number were written as `Infinity` and `NaN`, which Python reads and `jq`,
+  a browser and every other JSON parser refuse, and numpy printed a screenful of warnings on
+  stderr while working them out. A statistic that is not finite is now left out of the profile,
+  on every engine, and anything written as JSON carries null where such a number would go --
+  what the dashboard already did.
 - A JSON column that holds a list somewhere other than its first value is profiled instead of
   failing with `unhashable type: 'list'`. Whether a column held arrays, and so had to be
   profiled as text, was read from its first value, which is sound for Parquet and Feather,

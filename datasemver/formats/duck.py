@@ -32,7 +32,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from datasemver.core.models import ColumnStats, DatasetSchema
-from datasemver.formats.utils import MAX_CATEGORY_UNIQUENESS, MAX_TRACKED_CATEGORIES
+from datasemver.formats.utils import (
+    MAX_CATEGORY_UNIQUENESS,
+    MAX_TRACKED_CATEGORIES,
+    keep_finite,
+)
 from datasemver.utils.extras import install_hint as _install_hint
 from datasemver.utils.statistics import OTHER_CATEGORY, QUANTILE_LEVELS
 
@@ -256,6 +260,7 @@ def _column_stats(
         # observation it is most likely to have summarised away.
         quantiles[0], quantiles[-1] = stats.minimum, stats.maximum
         stats.quantiles = quantiles
+        keep_finite(stats)
     else:
         _categories(connection, relation, stats, non_null)
     return stats

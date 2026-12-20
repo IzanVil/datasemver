@@ -512,3 +512,52 @@ def test_a_profile_that_says_nothing_came_from_the_dataframe_path(tmp_path, old_
     path = write_profile(load_schema(old_parquet), tmp_path / "customers.profile.json")
 
     assert Profile.model_validate_json(path.read_text(encoding="utf-8")).engine == DEFAULT_ENGINE
+
+
+def _wide_csv(path: Path, columns: int, rows: int = 40) -> Path:
+    header = ",".join(f"c{index}" for index in range(columns))
+    body = "\n".join(
+        ",".join(str((row * 7 + index) % 13) for index in range(columns)) for row in range(rows)
+    )
+    path.write_text(f"{header}\n{body}\n", encoding="utf-8")
+    return path
+
+
+def test_no_statement_aggregates_more_than_a_batch_of_columns(tmp_path, monkeypatch):
+    """A wide file used to become one statement with every aggregate of every column in it.
+
+    DuckDB's cost for that grows faster than the column count: 400 columns took four times
+    as long as the same work in batches, 1,500 ran for minutes, and 3,000 took the process
+    down with a segmentation fault -- no exception, no message, a core dump.
+    """
+    import datasemver.formats.duck as duck_module
+
+    widest = 0
+    one = duck_module._one
+
+    def measured(connection, sql):
+        nonlocal widest
+        widest = max(widest, sql.count("count(DISTINCT"))
+        return one(connection, sql)
+
+    monkeypatch.setattr(duck_module, "_one", measured)
+    duck(_wide_csv(tmp_path / "wide.csv", duck_module.AGGREGATE_BATCH * 3 + 7))
+
+    assert 0 < widest <= duck_module.AGGREGATE_BATCH
+
+
+def test_a_wide_file_is_profiled_like_the_dataframe_path(tmp_path):
+    import datasemver.formats.duck as duck_module
+
+    source = _wide_csv(tmp_path / "wide.csv", duck_module.AGGREGATE_BATCH * 2 + 3)
+    reference = load_schema(source)
+    measured = duck(source)
+
+    assert measured.column_names == reference.column_names
+    for name, expected in reference.columns.items():
+        actual = measured.columns[name]
+        assert (actual.dtype, actual.cardinality, actual.mean) == (
+            expected.dtype,
+            expected.cardinality,
+            expected.mean,
+        ), name

@@ -425,6 +425,13 @@ necesita la versión nueva, en lugar de descargar una anterior que puede ser gra
 haber desaparecido. También hace auditable una sugerencia meses después: el perfil sigue
 diciendo exactamente con qué se calculó el salto.
 
+Un perfil no guarda filas, pero sí guarda valores. Cada columna de texto cuyos valores se
+repiten es una categoría, y sus categorías se escriben con sus recuentos, porque que aparezca
+o desaparezca una categoría es lo que la comparación informa. Una columna en la que casi todos
+los valores son distintos —un correo, un id, un token— guarda sus recuentos y nada de lo que
+contiene. Así que el perfil de unos datos que no deben salir de un equipo es tan privado como
+su columna de estados o de países: léelo antes de hacer commit allí donde los datos no podrían ir.
+
 `--schema-only` guarda un perfil leído desde el footer de un Parquet: un seek al final del
 fichero en lugar de decodificarlo entero, que es el caso propio del comando — la razón para
 guardar un perfil es que el dataset sea grande. Lo que el footer no puede dar es la rejilla de

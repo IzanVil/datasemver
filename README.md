@@ -416,6 +416,13 @@ only the new version, instead of fetching a previous one that may be large, remo
 It also makes a suggestion auditable months later: the profile still says exactly what the
 bump was computed from.
 
+A profile holds no rows, but it does hold values. Every text column whose values repeat is a
+category, and its categories are written out with their counts, because a category appearing
+or disappearing is what the comparison reports. A column where nearly every value is distinct
+— an email, an id, a token — keeps its counts and nothing of what it holds. So a profile of
+data that must not leave a team is as private as the data's own column of statuses or
+countries: read one before committing it where the data could not go.
+
 `--schema-only` stores a profile read from the Parquet footer: a seek to the end of the file
 rather than a decode of it, which is the command's own case — the reason to store a profile is
 that the dataset is large. What the footer cannot give is the quantile grid and the category

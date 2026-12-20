@@ -264,18 +264,23 @@ def _column_stats(
 def _categories(
     connection: duckdb.DuckDBPyConnection, relation: str, stats: ColumnStats, non_null: int
 ) -> None:
-    """The mode, and the category counts when the column is one.
+    """The mode and the category counts, when the column is a category.
 
-    The mode is taken for every column of values, the counts only for a column whose values
-    repeat -- the same division the dataframe path makes, and for its reason: a column where
-    nearly every value is distinct is an identifier, and the balance of an identifier is not a
-    thing. Ties go to the first value in order, which is what `Series.mode` returns.
+    Both only for a column whose values repeat -- the same division the dataframe path makes,
+    and for its reason: a column where nearly every value is distinct is an identifier, and
+    the balance of an identifier is not a thing. Ties go to the first value in order, which is
+    what `Series.mode` returns.
 
     Which categories survive the cut is only well defined when nothing ties across it. Where
     counts are equal on the boundary, this takes them in value order and the dataframe path
     takes them in whatever order its own version produces; both sum everything below into the
     same bucket, so the balance they report moves by the difference between two equal counts.
     """
+    # Nothing of an identifier is kept, its mode included -- see the dataframe path -- so the
+    # pass over the file that would only have found it is not made.
+    if stats.cardinality / non_null > MAX_CATEGORY_UNIQUENESS:
+        return
+
     quoted = _quoted(stats.name)
     top = _all(
         connection,
@@ -287,9 +292,6 @@ def _categories(
         return
 
     stats.mode = str(top[0][0])
-    if stats.cardinality / non_null > MAX_CATEGORY_UNIQUENESS:
-        return
-
     counts = {str(value): int(count) for value, count in top}
     tail = non_null - sum(counts.values())
     if tail:

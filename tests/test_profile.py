@@ -280,3 +280,31 @@ def test_a_profile_written_before_the_field_existed_is_still_readable(tmp_path, 
     destination.write_text(json.dumps(payload), encoding="utf-8")
 
     assert read_profile(destination).schema_only is False
+
+
+@pytest.mark.parametrize("engine", ["pandas", "duckdb", "duckdb-sketch"])
+def test_a_profile_holds_no_value_of_a_column_that_identifies(tmp_path, engine):
+    """A profile is meant to be committed, and it carried the first value of every column.
+
+    That was the mode, kept for every column and read by nothing. On a column where nearly
+    every value is distinct -- an email, a password, an id -- the mode is just one of its
+    values, and it went into the repository with the profile. The category counts were
+    already kept only for columns whose values repeat; the mode now follows the same rule.
+    """
+    if engine != "pandas":
+        pytest.importorskip("duckdb")
+    source = tmp_path / "users.csv"
+    source.write_text(
+        "email,password,plan\n"
+        "a@example.com,hunter2,free\n"
+        "b@example.com,s3cret!,free\n"
+        "c@example.com,qwerty,pro\n"
+        "d@example.com,letmein,free\n",
+        encoding="utf-8",
+    )
+
+    text = json.dumps(load_schema(source, engine=engine).model_dump(mode="json"))
+
+    for secret in ("example.com", "hunter2", "s3cret!", "qwerty", "letmein"):
+        assert secret not in text, secret
+    assert "free" in text  # a category is still a category

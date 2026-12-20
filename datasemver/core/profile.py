@@ -13,8 +13,10 @@ the profile still says exactly what the suggestion was computed from.
 from __future__ import annotations
 
 import json
+import math
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -72,6 +74,27 @@ def is_profile(source: str | Path) -> bool:
     return str(source).lower().endswith(PROFILE_SUFFIX)
 
 
+def to_json(value: Any, **options: Any) -> str:
+    """JSON that parsers outside Python read: a number that is not finite is written as null.
+
+    `json.dumps` writes `NaN` and `Infinity` by default, which is valid Python and invalid JSON,
+    so a report or profile carrying one broke `jq`, a browser and anything else reading it.
+    `allow_nan=False` turns a value that slips past the conversion into an error here rather
+    than a file nobody else can read.
+    """
+    return json.dumps(_finite(value), allow_nan=False, **options)
+
+
+def _finite(value: Any) -> Any:
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {key: _finite(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_finite(item) for item in value]
+    return value
+
+
 def write_profile(schema: DatasetSchema, path: str | Path, engine: str | None = None) -> Path:
     """Write a profile, creating the directory it goes in."""
     destination = Path(path)
@@ -79,7 +102,7 @@ def write_profile(schema: DatasetSchema, path: str | Path, engine: str | None = 
         destination.parent.mkdir(parents=True, exist_ok=True)
     profile = Profile(dataset=schema, engine=engine or DEFAULT_ENGINE)
     destination.write_text(
-        json.dumps(profile.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n",
+        to_json(profile.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     return destination

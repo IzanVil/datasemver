@@ -146,3 +146,44 @@ def test_the_capabilities_are_reachable_from_the_package_itself(name):
     import datasemver
 
     assert callable(getattr(datasemver, name))
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("id,note\n1,\n2,\n3,\n", "id,note\n1,hello\n2,\n3,world\n"),
+        ("id,score\n1,\n2,\n3,\n", "id,score\n1,5\n2,7\n3,9\n"),
+        ("id,score\n", "id,score\n1,5\n2,7\n"),
+    ],
+    ids=["text-into-an-empty-column", "numbers-into-an-empty-column", "rows-into-an-empty-file"],
+)
+def test_filling_a_column_that_held_nothing_is_not_a_type_change(tmp_path, before, after):
+    """A column with no values has no type to change: whatever was inferred was a default.
+
+    pandas reads a CSV column of nothing but blanks as float64, and a header with no rows as
+    text, so the first values to arrive -- an optional field starting to be filled, a table
+    getting its first rows -- were reported as an incompatible type change, and a major bump.
+    The same column in JSON came out minor. The nulls dropping is still reported.
+    """
+    old = tmp_path / "old.csv"
+    new = tmp_path / "new.csv"
+    old.write_text(before, encoding="utf-8")
+    new.write_text(after, encoding="utf-8")
+
+    report = analyze(old, new)
+
+    types = {ChangeType.TYPE_CHANGED_INCOMPATIBLE, ChangeType.TYPE_CHANGED_COMPATIBLE}
+    assert not [item for item in report.classified if item.change.type in types]
+    assert report.bump != Severity.MAJOR
+
+
+def test_emptying_a_column_is_reported_by_its_nulls_not_its_type(tmp_path):
+    old = tmp_path / "old.csv"
+    new = tmp_path / "new.csv"
+    old.write_text("id,note\n1,a\n2,b\n", encoding="utf-8")
+    new.write_text("id,note\n1,\n2,\n", encoding="utf-8")
+
+    changes = {item.change.type for item in analyze(old, new).classified}
+
+    assert ChangeType.NULLS_INTRODUCED in changes
+    assert ChangeType.TYPE_CHANGED_INCOMPATIBLE not in changes

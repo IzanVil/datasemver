@@ -159,6 +159,33 @@ def test_pq_extension_is_recognised(tmp_path, old_parquet):
     assert len(load_frame(path)) == 8
 
 
+def test_a_first_row_longer_than_the_header_is_refused_not_shifted(tmp_path):
+    """One value too many on the first row made pandas read the first column as an index.
+
+    Every column then moved one place to the left, on every row, the well-formed ones too:
+    `id` held the amounts and `amount` held `EXTRA`, and the comparison reported the type
+    change and the 900% shift that made up. The same value on any later row was already an
+    error, so the first row is now refused the same way.
+    """
+    path = tmp_path / "orders.csv"
+    path.write_text("id,amount\n1,10,EXTRA\n2,20\n", encoding="utf-8")
+
+    with pytest.raises(
+        DatasetReadError, match=r"orders\.csv has more fields in its first row than its header"
+    ):
+        load_frame(path)
+
+
+def test_a_delimiter_ending_every_line_is_not_read_as_an_index(tmp_path):
+    """A trailing delimiter on every row is a common export style, and it shifted the same way."""
+    path = tmp_path / "orders.csv"
+    path.write_text("id,amount\n1,10,\n2,20,\n", encoding="utf-8")
+
+    frame = load_frame(path)
+
+    assert frame.to_dict("list") == {"id": [1, 2], "amount": [10, 20]}
+
+
 def test_a_json_array_column_is_profiled_as_text(tmp_path):
     """A list field is ordinary JSON, and profiling one used to raise rather than answer.
 

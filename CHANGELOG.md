@@ -151,6 +151,12 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- The duckdb engines profile a wide file instead of crashing on it. Every aggregate of every
+  column went into one statement, and DuckDB's cost for a statement grows faster than its
+  width: 400 columns took four times what the same work takes in batches, 1,500 ran for
+  minutes, and 3,000 took the process down with a segmentation fault -- no message, a core
+  dump. The aggregates now go 50 columns to a statement, so a file up to that width is still
+  read in one pass, and 3,000 columns profile in under half a minute.
 - A JSON column that holds a list somewhere other than its first value is profiled instead of
   failing with `unhashable type: 'list'`. Whether a column held arrays, and so had to be
   profiled as text, was read from its first value, which is sound for Parquet and Feather,

@@ -1,0 +1,8 @@
+<svg viewBox="0 0 560 210" role="img" aria-labelledby="fig-time-t">
+            <title id="fig-time-t">{T}</title>
+            <line class="fig-grid" x1="92.0" y1="16" x2="92.0" y2="176"/><text class="fig-text" x="92.0" y="200" text-anchor="middle">2020</text><line class="fig-grid" x1="181.6" y1="16" x2="181.6" y2="176"/><text class="fig-text" x="181.6" y="200" text-anchor="middle">22</text><line class="fig-grid" x1="271.2" y1="16" x2="271.2" y2="176"/><text class="fig-text" x="271.2" y="200" text-anchor="middle">24</text><line class="fig-grid" x1="360.8" y1="16" x2="360.8" y2="176"/><text class="fig-text" x="360.8" y="200" text-anchor="middle">2026</text><line class="fig-grid" x1="450.4" y1="16" x2="450.4" y2="176"/><text class="fig-text" x="450.4" y="200" text-anchor="middle">28</text><line class="fig-grid" x1="540.0" y1="16" x2="540.0" y2="176"/><text class="fig-text" x="540.0" y="200" text-anchor="middle">30</text>
+            <text class="fig-text" x="0" y="66">{OLD}</text>
+            <rect class="fig-bar-old" x="92.0" y="40" width="122.5" height="40" rx="4"/>
+            <text class="fig-text" x="0" y="136">{NEW}</text>
+            <rect class="fig-bar-new" x="360.8" y="110" width="122.5" height="40" rx="4"/>
+          </svg>

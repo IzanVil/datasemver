@@ -1,0 +1,11 @@
+id;cliente;pais;importe;estado;canal
+1;Ana Ruiz;ES;1240,00;pagado;web
+2;Bruno Sala;IT;890,50;pagado;tienda
+3;Carla Diaz;PT;1580,25;pagado;web
+4;Diego Moro;ES;720,00;pagado;web
+5;Elena Vidal;FR;2100,75;pagado;tienda
+6;Felipe Cano;ES;450,00;pagado;web
+7;Gema Ortiz;IT;1330,00;pagado;web
+8;Hugo Lara;PT;980,40;pagado;tienda
+9;Irene Sanz;FR;1750,00;pagado;web
+10;Jorge Pena;ES;1120,00;pagado;tienda

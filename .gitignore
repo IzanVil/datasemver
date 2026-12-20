@@ -1,0 +1,11 @@
+# Entornos y cachés
+.dvc-venv/
+__pycache__/
+.directory
+
+# Salidas: las capturas ya viven en el README y en la web
+capturas/
+web-fuente/shots/
+
+# Repo anidado: se guarda como demo/dvc-demo.bundle + demo/dvc-demo-cache
+demo/dvc-demo/

@@ -1,0 +1,9 @@
+<svg viewBox="0 0 560 230" role="img" aria-labelledby="fig-balance-t">
+            <title id="fig-balance-t">{T}</title>
+            <text class="fig-text" x="0" y="66">{OLD}</text><rect class="fig-bar-old" x="92" y="40" width="225.3" height="40" rx="4"/><rect class="fig-bar-old-2" x="320.3" y="40" width="219.7" height="40" rx="4"/>
+            <text class="fig-text fig-text--ink" x="106" y="66">ok 50.3%</text>
+            <text class="fig-text" x="334.3" y="66">ko 49.7%</text>
+            <text class="fig-text" x="0" y="166">{NEW}</text><rect class="fig-bar-new" x="92" y="140" width="443.5" height="40" rx="4"/><rect class="fig-bar-new-2" x="538.5" y="140" width="2.0" height="40" rx="4"/>
+            <text class="fig-text" x="106" y="166" style="fill: var(--accent-ink)">ok 99.0%</text>
+            <text class="fig-text" x="540" y="206" text-anchor="end">ko 1.0%</text>
+          </svg>

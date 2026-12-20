@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="es" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataSemver, versionado semántico para datasets</title>
+<meta name="description" content="Compara dos versiones de un dataset CSV, JSON, Parquet, Feather, Excel o SQL y obtén el salto de versión semántica que merecen, con la entrada de changelog que lo explica.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="canonical" href="https://izanvil.github.io/datasemver/es/">
+<link rel="alternate" hreflang="en" href="https://izanvil.github.io/datasemver/">
+<link rel="alternate" hreflang="es" href="https://izanvil.github.io/datasemver/es/">
+<link rel="alternate" hreflang="x-default" href="https://izanvil.github.io/datasemver/">
+<meta property="og:title" content="DataSemver, versionado semántico para datasets">
+<meta property="og:description" content="Tus datos han cambiado. DataSemver te dice si eso es un patch, un minor o una versión que rompe, y escribe la entrada del changelog.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://izanvil.github.io/datasemver/es/">
+<meta property="og:site_name" content="DataSemver">
+<meta property="og:locale" content="es_ES">
+<meta property="og:image" content="https://izanvil.github.io/datasemver/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Una terminal que propone un salto MAJOR de 1.4.2 a 2.0.0, con las columnas y las reglas que lo deciden.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0d14">
+<link rel="preload" href="../fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../site.css">
+<script>document.documentElement.classList.replace("no-js","js");if(!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("m-enter");setTimeout(function(){document.documentElement.classList.add("m-go")},1400)}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DataSemver","applicationCategory":"DeveloperApplication","operatingSystem":"Linux, macOS, Windows","softwareVersion":"@@version@@","inLanguage":"es","license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://izanvil.github.io/datasemver/es/","downloadUrl":"https://pypi.org/project/datasemver/","codeRepository":"https://github.com/IzanVil/datasemver","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Izan Vilchez","url":"https://github.com/IzanVil"}}</script>
+</head>
+<body>
+@@sprite@@
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<header class="nav" id="nav">
+  <div class="wrap nav__bar">
+    <a class="mark" href="./" aria-label="DataSemver, inicio">
+      @@mark@@
+      <span>DataSemver</span>
+    </a>
+    <ul class="nav__links">
+      <li><a href="#decide">Cómo decide</a></li>
+      <li><a href="#measure">Qué mide</a></li>
+      <li class="wide"><a href="#formats">Formatos</a></li>
+      <li class="wide"><a href="#engines">Motores</a></li>
+      <li><button type="button" aria-expanded="false" aria-controls="mega" data-mega>Formas de usarlo <svg aria-hidden="true"><use href="#i-chev"/></svg></button></li>
+    </ul>
+    <div class="nav__end">
+      <a class="nav__lang" href="../" hreflang="en" lang="en" aria-label="Read in English">EN</a>
+      <a class="nav__icon" href="https://github.com/IzanVil/datasemver" aria-label="Código en GitHub"><svg aria-hidden="true"><use href="#i-gh"/></svg></a>
+      <a class="btn" href="#install">Instalarlo</a>
+      <button class="nav__icon nav__menu" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Abrir el menú" data-menu><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+  <div class="mega" id="mega">
+    <div class="wrap mega__inner">
+      <div class="mega__intro">
+        <p class="h4">Siete formas de usarlo, un informe</p>
+        <p>Todas llaman a la misma función, así que la respuesta nunca depende de dónde preguntes.</p>
+      </div>
+      <ul class="mega__list">
+        <li><a href="#way-cli"><strong>Línea de comandos</strong><span>Una tabla para personas, JSON para scripts</span></a></li>
+        <li><a href="#way-python"><strong>Librería de Python</strong><span>Dos rutas, o dos perfiles en memoria</span></a></li>
+        <li><a href="#dashboard"><strong>Panel web</strong><span>El mismo informe en el navegador</span></a></li>
+        <li><a href="#way-action"><strong>GitHub Action</strong><span>El salto en cada pull request</span></a></li>
+        <li><a href="#way-dvc"><strong>DVC</strong><span>Lo que cambió entre dos revisiones</span></a></li>
+        <li><a href="#way-sql"><strong>Tablas de bases de datos</strong><span>SQLite, PostgreSQL y MySQL</span></a></li>
+        <li><a href="#way-binary"><strong>Ejecutable autónomo</strong><span>Para máquinas sin Python</span></a></li>
+      </ul>
+    </div>
+  </div>
+</header>
+
+<div class="sheet" id="sheet">
+  <ul>
+    <li><a href="#decide">Cómo decide</a></li>
+    <li><a href="#measure">Qué mide</a></li>
+    <li><a href="#formats">Formatos</a></li>
+    <li><a href="#engines">Motores</a></li>
+    <li><a href="#ways">Formas de usarlo</a></li>
+    <li><a href="#faq">Preguntas</a></li>
+    <li><a href="../" hreflang="en" lang="en">Read in English</a></li>
+  </ul>
+  <div class="actions">
+    <a class="btn" href="#install">Instalarlo</a>
+    <a class="btn btn--quiet" href="https://github.com/IzanVil/datasemver">Ver el código</a>
+  </div>
+</div>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-h" data-enter>
+  <div class="wrap">
+    <div class="grid hero__grid">
+      <div class="hero__text">
+        <p class="hero__eyebrow" data-up style="--u: 0">
+          <span>Código abierto</span><span class="dot" aria-hidden="true"></span><span>Apache 2.0</span><span class="dot" aria-hidden="true"></span><span>v@@version@@</span>
+        </p>
+        <h1 id="hero-h"><span class="ln" style="--l: 0"><span>Versionado semántico</span></span><span class="ln" style="--l: 1"><span>para datasets</span></span></h1>
+        <p class="lead" data-up style="--u: 1">Compara dos versiones de un dataset. DataSemver mide cada cambio con sus reglas, nombra el salto de versión que merece y escribe la entrada del changelog que explica por qué.</p>
+        <div class="actions" data-up style="--u: 2">
+          <button class="btn btn--cmd" type="button" data-copy="pip install datasemver" aria-label="Copiar el comando de instalación: pip install datasemver">
+            <span><span class="prompt">$ </span>pip install datasemver</span>
+            <svg class="when-idle" aria-hidden="true"><use href="#i-copy"/></svg><svg class="when-done" aria-hidden="true"><use href="#i-check"/></svg>
+          </button>
+          <a class="btn btn--tonal" href="#dashboard">Abrir la demo <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+        <dl class="hero__facts" data-up style="--u: 3">
+          <dt>20 reglas</dt><dd>deciden major, minor o patch, y cada una es tuya</dd>
+          <dt>6 formatos</dt><dd>CSV, JSON, Parquet, Feather, Excel y SQL, un solo comando</dd>
+        </dl>
+      </div>
+      <div class="hero__media">
+        <div class="hero__panel">
+          <canvas data-grain aria-hidden="true"></canvas>
+          <img class="hero__shot" fetchpriority="high" src="../img/terminal-diff.webp" srcset="../img/terminal-diff-1x.webp 833w, ../img/terminal-diff.webp 1666w" sizes="(max-width: 640px) 560px, 700px" width="833" height="1034" alt="Una terminal que ejecuta datasemver diff sobre dos versiones de un fichero de pedidos en la 1.4.2. Propone un salto MAJOR a la 2.0.0: se eliminó la columna coupon, se añadió channel, las filas pasaron de 6 a 8 y los nulos de customer bajaron a cero. Debajo, la entrada del changelog.">
+        </div>
+        <div class="float" aria-hidden="true">
+          <p class="float__top"><span class="float__label">Lo decide</span><span class="float__ver">1.4.2 <svg class="to"><use href="#i-to"/></svg> <strong>2.0.0</strong></span></p>
+          <p class="float__rule"><span>column_removed</span><span class="sev sev--major">major</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="dashboard" aria-labelledby="dashboard-h">
+  <div class="wrap">
+    <div class="head">
+      <div class="head__text">
+        <p class="label">Panel web</p>
+        <h2 id="dashboard-h">El mismo informe, en el navegador</h2>
+      </div>
+      <div class="head__side">
+        <p>Llama a la misma función que la línea de comandos, así que los dos coinciden por construcción. Este es el panel de verdad, reproduciendo una comparación grabada contra su backend.</p>
+        <a class="btn btn--quiet" href="../demo/">Abrir la demo a pantalla completa <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+    </div>
+    <div class="app">
+      <div class="app__bar" aria-hidden="true">
+        <span class="app__url"><svg><use href="#i-lock"/></svg>127.0.0.1:8000</span>
+        <span class="app__note">Reproduce una ejecución grabada</span>
+      </div>
+      <iframe src="../demo/?embed" title="El panel de DataSemver, reproduciendo una comparación grabada (en inglés)" loading="lazy"></iframe>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="decide" aria-labelledby="decide-h">
+  <div class="wrap grid decide">
+    <div class="decide__text">
+      <p class="label">Cómo decide</p>
+      <h2 id="decide-h">El cambio más fuerte fija la versión</h2>
+      <p>Cada diferencia se compara con una regla, y cada regla lleva una severidad. La más alta que aparezca se convierte en el salto; las demás llegan igualmente al changelog.</p>
+      <p>La severidad vive en tu fichero de reglas, con perfiles estricto y permisivo junto a los de serie. Un cambio que ninguna regla cubre sale como no clasificado y nunca sube el salto.</p>
+      <a class="link-row" href="https://github.com/IzanVil/datasemver/blob/main/docs/rules.md">Leer el catálogo de reglas <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    </div>
+    <div class="lanes" data-loop role="group" aria-label="La comparación de la terminal de arriba, pasando por las reglas">
+      <div class="node">
+        <p class="node__label">Dos versiones</p>
+        <p class="node__body">orders_v1.csv<br>orders_v2.csv<br>en la 1.4.2</p>
+      </div>
+      <div class="wire" aria-hidden="true"></div>
+      <div class="node node--core">
+        <p class="node__label">Reglas</p>
+        <strong>20</strong>
+        <p class="node__body">5 coinciden</p>
+      </div>
+      <svg class="fan" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 150 C 50 150, 50 50, 100 50"/>
+        <path d="M0 150 L 100 150"/>
+        <path d="M0 150 C 50 150, 50 250, 100 250"/>
+        <path class="pulse" d="M0 150 C 50 150, 50 50, 100 50"/>
+        <path class="pulse" d="M0 150 L 100 150"/>
+        <path class="pulse" d="M0 150 C 50 150, 50 250, 100 250"/>
+      </svg>
+      <ul class="lane-list">
+        <li class="lane lane--win">
+          <span class="sev sev--major">major</span>
+          <span class="lane__ver">1.4.2 <svg class="to" aria-hidden="true"><use href="#i-to"/></svg><span class="sr">a</span> <b>2.0.0</b></span>
+          <span class="lane__rules">column_removed</span>
+        </li>
+        <li class="lane">
+          <span class="sev sev--minor">minor</span>
+          <span class="lane__ver">1.4.2 <svg class="to" aria-hidden="true"><use href="#i-to"/></svg><span class="sr">a</span> <b>1.5.0</b></span>
+          <span class="lane__rules">column_added, row_count_increased</span>
+        </li>
+        <li class="lane">
+          <span class="sev sev--patch">patch</span>
+          <span class="lane__ver">1.4.2 <svg class="to" aria-hidden="true"><use href="#i-to"/></svg><span class="sr">a</span> <b>1.4.3</b></span>
+          <span class="lane__rules">nulls_fixed, minor_stat_change</span>
+        </li>
+      </ul>
+      <p class="lanes__verdict"><span>Gana la severidad más alta</span><strong>propone <b>2.0.0</b></strong></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="measure" aria-labelledby="measure-h">
+  <div class="wrap">
+    <div class="head">
+      <div class="head__text">
+        <p class="label">Qué mide</p>
+        <h2 id="measure-h">Distribuciones, no solo esquemas</h2>
+      </div>
+      <div class="head__side">
+        <p>Una columna puede reconstruirse alrededor de su media sin moverla. Estos cambios rompen a todo el que va detrás, y una comparación de esquemas y medias no ve ninguno.</p>
+      </div>
+    </div>
+    <div class="tour">
+      <div class="tabs" role="tablist" aria-label="Cambios que mide">
+        <span class="tabs__ink" aria-hidden="true"></span>
+        <button class="tab" role="tab" id="tab-shape" aria-controls="panel-shape" aria-selected="true">Una forma</button>
+        <button class="tab" role="tab" id="tab-balance" aria-controls="panel-balance" aria-selected="false" tabindex="-1">Un reparto</button>
+        <button class="tab" role="tab" id="tab-time" aria-controls="panel-time" aria-selected="false" tabindex="-1">Una ventana de tiempo</button>
+        <button class="tab" role="tab" id="tab-rows" aria-controls="panel-rows" aria-selected="false" tabindex="-1">Filas, por clave</button>
+      </div>
+      <div class="panel" role="tabpanel" id="panel-shape" aria-labelledby="tab-shape">
+        <div class="panel__text">
+          <h3>La dispersión crece cuarenta veces y la media no se mueve</h3>
+          <p>Se mide con un estadístico de Kolmogórov-Smirnov sobre una rejilla de cuantiles que guarda el perfil, así que el fichero antiguo no tiene por qué estar.</p>
+          <div class="chips"><span class="chip chip--rule">distribution_shift <span class="sev sev--major">major</span></span></div>
+        </div>
+        <figure class="panel__fig">@@shape@@</figure>
+      </div>
+      <div class="panel" role="tabpanel" id="panel-balance" aria-labelledby="tab-balance" hidden>
+        <div class="panel__text">
+          <h3>Las dos etiquetas siguen ahí, en otra proporción</h3>
+          <p>El conjunto de categorías no cambia, así que contar valores distintos no ve nada. Se mide con el índice de estabilidad de la población (PSI).</p>
+          <div class="chips"><span class="chip chip--rule">psi_greater_than: 0.25 <span class="sev sev--major">major</span></span></div>
+        </div>
+        <figure class="panel__fig">@@balance@@</figure>
+      </div>
+      <div class="panel" role="tabpanel" id="panel-time" aria-labelledby="tab-time" hidden>
+        <div class="panel__text">
+          <h3>Los mismos mil días, seis años después</h3>
+          <p>Una columna de fechas se compara por dónde cae de verdad, así que un export que se desplazó, o que ahora cubre la mitad del periodo, es un cambio y no un silencio.</p>
+          <div class="chips"><span class="chip chip--rule">distribution_shift <span class="sev sev--major">major</span></span></div>
+        </div>
+        <figure class="panel__fig">@@time@@</figure>
+      </div>
+      <div class="panel" role="tabpanel" id="panel-rows" aria-labelledby="tab-rows" hidden>
+        <div class="panel__text">
+          <h3>Un tercio de las filas reescrito, el perfil casi quieto</h3>
+          <p>Con <code>--key</code>, las filas se emparejan en vez de resumirse. Valores sacados de la misma distribución mantienen la forma de la columna, y son otro dataset para quien hace joins contra él.</p>
+          <div class="chips"><span class="chip chip--rule">rows_modified <span class="sev sev--minor">minor</span></span></div>
+        </div>
+        <figure class="panel__fig">@@rows@@</figure>
+      </div>
+    </div>
+    <p class="measure-note">Cada desplazamiento se pesa contra lo que la muestra puede sostener: tiene que superar el valor crítico para esos tamaños además de tu umbral. Con un puñado de filas no se informa de nada, porque no hay nada que informar.</p>
+  </div>
+</section>
+
+<section class="sec" id="formats" aria-labelledby="formats-h">
+  <div class="wrap">
+    <div class="head">
+      <div class="head__text">
+        <p class="label">Formatos</p>
+        <h2 id="formats-h">Un comando, llegue como llegue el dato</h2>
+      </div>
+      <div class="head__side">
+        <p>El formato rara vez es lo que se compara. Un perfil guardado cuenta como dataset en cualquiera de los dos lados, así que se puede comparar con la versión anterior ya desaparecida.</p>
+      </div>
+    </div>
+  </div>
+  <div class="marquee-wrap" data-marquee>
+    <div class="marquee">
+      <div class="marquee__track">
+        <ul class="marquee__group">
+          <li>.csv</li><li>.parquet</li><li>.json</li><li>.feather</li><li>.xlsx</li><li>sqlite://</li><li>.tsv.gz</li><li>.jsonl</li><li>.arrow</li><li>postgresql://</li><li>.ndjson</li><li>mysql://</li><li>.csv.gz</li><li>.profile.json</li>
+        </ul>
+        <ul class="marquee__group" aria-hidden="true">
+          <li>.csv</li><li>.parquet</li><li>.json</li><li>.feather</li><li>.xlsx</li><li>sqlite://</li><li>.tsv.gz</li><li>.jsonl</li><li>.arrow</li><li>postgresql://</li><li>.ndjson</li><li>mysql://</li><li>.csv.gz</li><li>.profile.json</li>
+        </ul>
+      </div>
+    </div>
+    <button class="pause" type="button" aria-pressed="false" aria-label="Pausar la lista de formatos en movimiento" data-pause>
+      <svg class="bars-icon" aria-hidden="true"><use href="#i-pause"/></svg><svg class="play" aria-hidden="true"><use href="#i-play"/></svg>
+    </button>
+  </div>
+  <div class="wrap">
+    <div class="cards">
+      <article class="card">
+        <p class="card__kicker">Texto</p>
+        <h3>El separador se detecta, no se supone</h3>
+        <p>CSV y TSV, comprimidos o no, con el separador sacado de la cabecera: coma, punto y coma, tabulador o barra. JSON en arrays y JSON Lines.</p>
+        <p class="code-line"><code>ventas.csv</code> <code>events.jsonl</code></p>
+      </article>
+      <article class="card">
+        <p class="card__kicker">Arrow en disco</p>
+        <h3>Tipos leídos, nunca adivinados</h3>
+        <p>Parquet y Feather declaran el tipo de cada columna, así que un código postal sigue siendo texto y conserva su cero inicial.</p>
+        <p class="code-line"><code>.parquet</code> <code>.feather</code> <code>.arrow</code></p>
+      </article>
+      <article class="card">
+        <p class="card__kicker">Libros de Excel</p>
+        <h3>Una hoja por su nombre</h3>
+        <p>La hoja después de <code>#</code>, o la primera si no se nombra ninguna. Necesita el extra <code>excel</code>.</p>
+        <p class="code-line"><code>trimestral.xlsx#T3</code></p>
+      </article>
+      <article class="card">
+        <p class="card__kicker">Bases de datos</p>
+        <h3>Una tabla por URL</h3>
+        <p>Una URL de conexión con la tabla después de <code>#</code>. La contraseña nunca llega al informe, a los logs ni a un nombre de fichero.</p>
+        <p class="code-line"><code>sqlite:///app.db#customers</code></p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="engines" aria-labelledby="engines-h">
+  <div class="wrap">
+    <div class="head">
+      <div class="head__text">
+        <p class="label">Motores</p>
+        <h2 id="engines-h">Perfila un fichero mayor que la memoria</h2>
+      </div>
+      <div class="head__side">
+        <p>El motor por defecto carga un dataframe. <code>--engine duckdb</code> agrega sobre el fichero, y <code>duckdb-sketch</code> además estima la rejilla de cuantiles, el único número que cuesta una pasada completa.</p>
+      </div>
+    </div>
+    <div class="bento">
+      <article class="card" data-chart>
+        <div class="card__top">
+          <h3>16 millones de filas, siete columnas</h3>
+          <div class="seg" role="group" aria-label="Medida">
+            <button type="button" aria-pressed="true" data-metric="time">Tiempo</button>
+            <button type="button" aria-pressed="false" data-metric="memory">Memoria máxima</button>
+          </div>
+        </div>
+        <div class="chart">
+          <div class="chart__group">
+            <p>Parquet, 380 MB</p>
+            <div class="bar"><span class="bar__name">pandas</span><span class="bar__track"><span class="bar__fill" data-time="21.4" data-memory="3190"></span><span class="bar__value">21,4 s</span></span></div>
+            <div class="bar bar--duck"><span class="bar__name">duckdb</span><span class="bar__track"><span class="bar__fill" data-time="16.1" data-memory="1736"></span><span class="bar__value">16,1 s</span></span></div>
+            <div class="bar bar--sketch"><span class="bar__name">duckdb-sketch</span><span class="bar__track"><span class="bar__fill" data-time="3.1" data-memory="1246"></span><span class="bar__value">3,1 s</span></span></div>
+          </div>
+          <div class="chart__group">
+            <p>CSV, 1,21 GB</p>
+            <div class="bar"><span class="bar__name">pandas</span><span class="bar__track"><span class="bar__fill" data-time="49.9" data-memory="3311"></span><span class="bar__value">49,9 s</span></span></div>
+            <div class="bar bar--duck"><span class="bar__name">duckdb</span><span class="bar__track"><span class="bar__fill" data-time="20.9" data-memory="2856"></span><span class="bar__value">20,9 s</span></span></div>
+            <div class="bar bar--sketch"><span class="bar__name">duckdb-sketch</span><span class="bar__track"><span class="bar__fill" data-time="7.9" data-memory="1952"></span><span class="bar__value">7,9 s</span></span></div>
+          </div>
+        </div>
+        <p class="fine">Tiempo real y memoria residente máxima de todo el proceso, perfilando el mismo fichero con cada motor.</p>
+      </article>
+      <article class="card">
+        <h3>El mismo informe, salvo redondeo</h3>
+        <p>duckdb responde lo mismo que pandas. El sketch tiene nombre propio y nunca es un atajo automático: con ocho filas responde 1 donde el cálculo exacto da 1,35, justo donde un resultado es más fácil de comprobar a mano.</p>
+      </article>
+      <article class="card">
+        <h3>Un techo que pones tú</h3>
+        <p>Define <code>DATASEMVER_DUCKDB_MEMORY_LIMIT</code> y lo que no quepa se vuelca a disco en lugar de fallar.</p>
+<pre class="code"><span class="c"># la mitad de memoria, las mismas respuestas</span>
+datasemver diff old.parquet new.parquet \
+  <span class="k">--engine duckdb</span></pre>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec statement" id="profile" aria-labelledby="profile-h">
+  <div class="wrap">
+    <p class="label">Perfiles</p>
+    <h2 id="profile-h">El perfil sobrevive a los datos</h2>
+    <div class="figures" data-counters>
+      <div><p class="fig-num" data-roll>63,6<span class="unit">MB</span></p><p class="fig-cap">el dataset</p></div>
+      <div><p class="fig-num" data-roll>2,9<span class="unit">KB</span></p><p class="fig-cap">su perfil</p></div>
+      <div><p class="fig-num" data-roll>21.916<span class="unit">:1</span></p><p class="fig-cap">más pequeño</p></div>
+    </div>
+    <div class="statement__body">
+      <div>
+        <p>Una comparación lee un perfil: las columnas, sus tipos, su proporción de nulos, una rejilla de cuantiles y los recuentos por categoría. Cabe de sobra junto al dataset en el repositorio, y entonces la versión anterior no hace falta descargarla, ni siquiera que exista.</p>
+        <p>El pie de un Parquet puede sustituir a la lectura completa con <code>--schema-only</code>; cualquier comparación contra ese perfil avisa de que no se revisó ninguna distribución.</p>
+      </div>
+<pre class="code"><span class="c"># escríbelo una vez, junto a los datos</span>
+datasemver profile v3.parquet
+
+<span class="c"># compara contra él después, sin el fichero</span>
+datasemver diff v3<span class="k">.profile.json</span> v4.parquet</pre>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="ways" aria-labelledby="ways-h">
+  <div class="wrap">
+    <div class="grid ways">
+      <div class="ways__side">
+        <p class="label">Formas de usarlo</p>
+        <h2 id="ways-h">Siete formas de usarlo, un informe</h2>
+        <div class="hub" data-loop>
+          @@hub@@
+        </div>
+      </div>
+      <ul class="way-list">
+        <li class="way" id="way-cli" data-way="cli"><div class="way__top"><h3>Línea de comandos</h3><code>datasemver diff old.csv new.csv</code></div><p>Hecha con typer y rich. Añade <code>--json</code> cuando la respuesta la lee un script y no una persona.</p></li>
+        <li class="way" id="way-python" data-way="python"><div class="way__top"><h3>Librería de Python</h3><code>from datasemver import analyze</code></div><p>Dos rutas, o dos perfiles que ya tienes en memoria cuando los datos vienen de una consulta.</p></li>
+        <li class="way" data-way="dashboard"><div class="way__top"><h3>Panel web</h3><code>pip install "datasemver[web]"</code></div><p>Una herramienta local sin autenticación ni límite de peticiones: déjala en la interfaz de loopback.</p></li>
+        <li class="way" id="way-action" data-way="action"><div class="way__top"><h3>GitHub Action</h3><code>uses: IzanVil/datasemver@v@@version@@</code></div><p>Publica el salto en cada pull request, reescribiendo un único comentario. Pasado tu umbral rechaza el merge, después de explicar por qué.</p></li>
+        <li class="way" id="way-dvc" data-way="dvc"><div class="way__top"><h3>DVC</h3><code>datasemver dvc --rev HEAD~1</code></div><p>Compara los datasets que DVC marca como cambiados entre dos revisiones, desde la versión registrada junto a cada uno.</p></li>
+        <li class="way" id="way-sql" data-way="sql"><div class="way__top"><h3>Tablas de bases de datos</h3><code>postgresql://…/db#customers</code></div><p>SQLite no necesita driver; PostgreSQL y MySQL usan el extra <code>sql</code>.</p></li>
+        <li class="way" id="way-binary" data-way="binary"><div class="way__top"><h3>Ejecutable autónomo</h3><code>linux · windows · macos</code></div><p>Un ejecutable por plataforma con su propio Python, bases de datos y libros de Excel incluidos.</p></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="install" aria-labelledby="install-h">
+  <div class="wrap grid install">
+    <div class="install__text">
+      <p class="label">Instalación</p>
+      <h2 id="install-h">En un script de release en cinco líneas</h2>
+      <p>Python @@python@@, con tipos y sin acceso a la red en ejecución. Las versiones se publican desde CI con Trusted Publishing y procedencia firmada, así que no existe ningún token de larga duración.</p>
+      <dl class="extras">
+        <dt><code>sql</code></dt><dd>Tablas de PostgreSQL y MySQL</dd>
+        <dt><code>excel</code></dt><dd>Libros de Excel, hoja a hoja</dd>
+        <dt><code>duckdb</code></dt><dd>Los dos motores para ficheros grandes</dd>
+        <dt><code>web</code></dt><dd>El panel web</dd>
+      </dl>
+      <div class="actions">
+        <button class="btn btn--cmd" type="button" data-copy="pip install datasemver" aria-label="Copiar el comando de instalación: pip install datasemver">
+          <span><span class="prompt">$ </span>pip install datasemver</span>
+          <svg class="when-idle" aria-hidden="true"><use href="#i-copy"/></svg><svg class="when-done" aria-hidden="true"><use href="#i-check"/></svg>
+        </button>
+        <a class="btn btn--quiet" href="https://pypi.org/project/datasemver/">Verlo en PyPI <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+    </div>
+    <div class="term">
+      <div class="term__bar">
+        <span>release.sh</span>
+        <button class="btn btn--tonal" type="button" data-copy-from="recipes" aria-label="Copiar los cinco comandos">
+          <svg class="when-idle" aria-hidden="true"><use href="#i-copy"/></svg><svg class="when-done" aria-hidden="true"><use href="#i-check"/></svg><span>Copiar</span>
+        </button>
+      </div>
+<pre class="code" id="recipes"><span class="c"># lee el salto desde un script</span>
+BUMP=$(datasemver diff old.csv new.csv <span class="k">--json</span> | jq -r '.bump')
+
+<span class="c"># añade la entrada al principio de tu changelog</span>
+datasemver diff old.csv new.csv <span class="k">--output CHANGELOG.md</span> \
+  --current-version "$(cat VERSION)"
+
+<span class="c"># rechaza un cambio que rompe</span>
+datasemver diff old.csv new.csv <span class="k">--fail-on major</span>
+
+<span class="c"># qué filas cambiaron, no solo si cambió la forma</span>
+datasemver diff old.csv new.csv <span class="k">--key id</span>
+
+<span class="c"># guarda la versión que ha calculado</span>
+datasemver diff old.csv new.csv <span class="k">--write-version</span> \
+  --current-version 1.4.2</pre>
+      <p class="exits"><span><b>0</b> sin problemas</span><span><b>1</b> rechazado</span><span><b>2</b> no pudo ejecutarse</span></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faq" aria-labelledby="faq-h">
+  <div class="wrap">
+    <div class="head">
+      <div class="head__text">
+        <p class="label">Preguntas</p>
+        <h2 id="faq-h">Antes de la primera ejecución</h2>
+      </div>
+    </div>
+    <dl class="faq">
+      <div><dt>¿Necesito el fichero anterior?</dt><dd>No. Un perfil guardado cuenta como dataset en cualquiera de los dos lados, así que la versión anterior puede ser un fichero de 3 KB junto a los datos.</dd></div>
+      <div><dt>¿Puedo decidir qué cuenta como major?</dt><dd>Sí. La severidad vive en un fichero de reglas YAML que pasas con <code>--rules</code>; los perfiles estricto y permisivo vienen junto a los de serie.</dd></div>
+      <div><dt>¿Qué pasa con un cambio que ninguna regla cubre?</dt><dd>Sale como no clasificado, para que lo veas, y nunca sube el salto.</dd></div>
+      <div><dt>¿Mis datos salen de la máquina?</dt><dd>No. DataSemver no hace ninguna petición de red en ejecución, y el panel web está pensado para quedarse en la interfaz de loopback.</dd></div>
+      <div><dt>¿Qué tamaño de fichero puede leer?</dt><dd>Mayor que la memoria, con <code>--engine duckdb</code>. Pon un límite de memoria y lo que no quepa se vuelca a disco.</dd></div>
+      <div><dt>¿Y en una máquina sin Python?</dt><dd>Cada versión trae un ejecutable por plataforma con su propio Python, bases de datos y libros de Excel incluidos.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec close" aria-labelledby="close-h">
+  <div class="wrap">
+    <h2 class="close__type" id="close-h">Versiona tus datos como <em>tu código.</em></h2>
+    <p class="lead">Una instalación, dos ficheros y una respuesta que puedes poner en una pull request.</p>
+    <div class="actions">
+      <button class="btn btn--cmd" type="button" data-copy="pip install datasemver" aria-label="Copiar el comando de instalación: pip install datasemver">
+        <span><span class="prompt">$ </span>pip install datasemver</span>
+        <svg class="when-idle" aria-hidden="true"><use href="#i-copy"/></svg><svg class="when-done" aria-hidden="true"><use href="#i-check"/></svg>
+      </button>
+      <a class="btn btn--quiet" href="https://github.com/IzanVil/datasemver/blob/main/README.es.md#inicio-r%C3%A1pido">Leer el inicio rápido <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="grid foot__cols">
+      <div class="foot__brand">
+        <a class="mark" href="./">@@mark@@<span>DataSemver</span></a>
+        <p>Versionado semántico para datasets, de la línea de comandos a la pull request.</p>
+      </div>
+      <nav class="foot__col" aria-labelledby="f-project">
+        <h2 id="f-project">Proyecto</h2>
+        <ul>
+          <li><a href="https://github.com/IzanVil/datasemver">Código</a></li>
+          <li><a href="https://pypi.org/project/datasemver/">PyPI</a></li>
+          <li><a href="https://github.com/IzanVil/datasemver/releases/latest">Última versión</a></li>
+          <li><a href="https://github.com/IzanVil/datasemver/blob/main/CHANGELOG.md">Changelog</a></li>
+        </ul>
+      </nav>
+      <nav class="foot__col" aria-labelledby="f-docs">
+        <h2 id="f-docs">Documentación</h2>
+        <ul>
+          <li><a href="https://github.com/IzanVil/datasemver/blob/main/README.es.md">README en español</a></li>
+          <li><a href="https://github.com/IzanVil/datasemver/blob/main/docs/tutorial.es.md">Tutorial</a></li>
+          <li><a href="https://github.com/IzanVil/datasemver/blob/main/docs/rules.md">Catálogo de reglas</a></li>
+          <li><a href="../demo/">Demo del panel</a></li>
+        </ul>
+      </nav>
+      <nav class="foot__col" aria-labelledby="f-help">
+        <h2 id="f-help">Ayuda</h2>
+        <ul>
+          <li><a href="https://github.com/IzanVil/datasemver/issues">Issues</a></li>
+          <li><a href="https://github.com/IzanVil/datasemver/blob/main/.github/CONTRIBUTING.md">Contribuir</a></li>
+          <li><a href="https://github.com/IzanVil/datasemver/blob/main/.github/SECURITY.md">Seguridad</a></li>
+          <li><a href="../" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </nav>
+    </div>
+    <p class="foot__line">Código abierto bajo la <a class="link" href="https://www.apache.org/licenses/LICENSE-2.0">licencia Apache 2.0</a>. Hecho por <a class="link" href="https://github.com/IzanVil">Izan Vilchez</a>. Tipografías Outfit y DM Mono, bajo la SIL Open Font License.</p>
+  </div>
+</footer>
+
+<script src="../site.js" defer></script>
+</body>
+</html>

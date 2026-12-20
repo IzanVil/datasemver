@@ -1,7 +1,9 @@
+import gzip
 import json
 import tomllib
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 import datasemver
@@ -646,3 +648,43 @@ def test_profiling_a_column_that_is_not_finite_prints_no_numpy_warnings(tmp_path
     run("profile", str(source), "-o", str(tmp_path / "out.profile.json"))
 
     assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+
+def test_a_changelog_goes_into_a_directory_that_does_not_exist_yet(old_csv, new_csv, tmp_path):
+    """`-o` into a missing directory gave a traceback and exit 1, the code the gate fails with.
+
+    A pipeline reading the exit code could not tell that from a refused change. The profile
+    command already creates the directory its output goes in; the changelog now does too.
+    """
+    target = tmp_path / "notes" / "data" / "CHANGELOG.md"
+
+    result = run("diff", str(old_csv), str(new_csv), "-o", str(target))
+
+    assert result.exit_code == 0, result.output
+    assert target.read_text(encoding="utf-8").startswith("# ")
+
+
+def test_a_changelog_that_cannot_be_written_is_an_error_not_a_crash(old_csv, new_csv, tmp_path):
+    result = run("diff", str(old_csv), str(new_csv), "-o", str(tmp_path))
+
+    assert result.exit_code == 2
+    assert "Traceback" not in result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"\x1f\x8bnot really gzip", gzip.compress(b"id,amount\n1,10\n2,20\n" * 50)[:40]],
+    ids=["not-gzip", "cut-short"],
+)
+@pytest.mark.parametrize("command", ["profile", "diff"])
+def test_a_broken_gzip_file_is_an_error_that_names_it(tmp_path, old_csv, content, command):
+    broken = tmp_path / "orders.csv.gz"
+    broken.write_bytes(content)
+    arguments = [str(broken)] if command == "profile" else [str(old_csv), str(broken)]
+
+    result = run(command, *arguments)
+
+    assert result.exit_code == 2, result.output
+    assert "orders.csv.gz" in flat(result)
+    assert result.exception is None or isinstance(result.exception, SystemExit)

@@ -157,6 +157,12 @@ This project follows [Semantic Versioning](https://semver.org).
   minutes, and 3,000 took the process down with a segmentation fault -- no message, a core
   dump. The aggregates now go 50 columns to a statement, so a file up to that width is still
   read in one pass, and 3,000 columns profile in under half a minute.
+- A CSV whose first row has more fields than its header is refused instead of read with every
+  column shifted. pandas took the first column for an index, so each value landed one column
+  to the left on every row: an `id` holding the amounts, an `amount` holding the stray value,
+  and a comparison reporting a type change and a 900% shift that were never in the data. The
+  same extra value on any later row was already an error. A delimiter ending every line --
+  a common export style that pandas read the same shifted way -- is now read as it is meant.
 - A JSON column that holds a list somewhere other than its first value is profiled instead of
   failing with `unhashable type: 'list'`. Whether a column held arrays, and so had to be
   profiled as text, was read from its first value, which is sound for Parquet and Feather,

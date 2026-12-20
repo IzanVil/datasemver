@@ -158,14 +158,18 @@ def profile_column(series: pd.Series, name: str) -> ColumnStats:
             # measure how the distribution moved instead of only where its centre went.
             stats.quantiles = [float(value) for value in numeric.quantile(QUANTILE_LEVELS).tolist()]
     else:
-        modes = non_null.mode()
-        if not modes.empty:
-            stats.mode = str(modes.iloc[0])
         # A column where nearly every value is distinct is an identifier, not a category,
         # and nothing useful comes of tracking it. Cardinality alone is not the test: a
         # column with more distinct values than are tracked individually is still a category
         # and is still worth comparing on balance, with its tail summed into one bucket.
+        #
+        # The mode goes by the same test. Of an identifier it is just one of its values -- an
+        # email, a password -- and a profile is meant to be committed; of a category it is the
+        # top of counts the profile holds anyway.
         if stats.cardinality / len(non_null) <= MAX_CATEGORY_UNIQUENESS:
+            modes = non_null.mode()
+            if not modes.empty:
+                stats.mode = str(modes.iloc[0])
             counts = non_null.astype(str).value_counts()
             if stats.cardinality <= MAX_TRACKED_CATEGORIES:
                 # The exact set, which is what makes a category appearing or disappearing

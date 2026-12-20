@@ -168,6 +168,12 @@ This project follows [Semantic Versioning](https://semver.org).
   optional field starting to be filled, a table getting its first rows -- were reported as an
   incompatible type change; the same column in JSON came out minor. A type is now compared only
   when both sides have a value to have read it from, and the nulls moving is what is reported.
+- A profile no longer holds a value of a column that identifies. Every text column carried its
+  mode, read by no rule and no view, and on a column where nearly every value is distinct the
+  mode is simply one of them: profiling a users table wrote an email and a password into a file
+  the readme suggests committing. The mode is now kept only for a category, whose values the
+  profile holds in its counts anyway, and the duckdb engines skip the pass that only found it.
+  The readmes say what a profile does contain, so it can be read before it is committed.
 - A JSON column that holds a list somewhere other than its first value is profiled instead of
   failing with `unhashable type: 'list'`. Whether a column held arrays, and so had to be
   profiled as text, was read from its first value, which is sound for Parquet and Feather,

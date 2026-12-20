@@ -1,7 +1,9 @@
+import gzip
 import json
 import tomllib
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 import datasemver
@@ -595,3 +597,94 @@ def test_profile_warns_before_a_load_that_may_not_fit(monkeypatch, tmp_path, old
     assert result.exit_code == 0
     assert "--engine duckdb" in " ".join(result.stderr.split())
     assert (tmp_path / "old.profile.json").exists()
+
+
+def _strict_json(text: str):
+    """Parse JSON as a browser or `jq` would: `NaN` and `Infinity` are not JSON."""
+
+    def refuse(token):
+        raise ValueError(f"{token} is not JSON")
+
+    return json.loads(text, parse_constant=refuse)
+
+
+INFINITE_COLUMN = "a,b\ninf,nan\n-inf,NaN\n1e308,1\n"
+
+
+def test_json_output_stays_json_when_a_statistic_is_not_finite(tmp_path):
+    """A column holding `inf` has an infinite maximum and no mean, and both were printed bare.
+
+    `NaN` and `Infinity` are what Python's encoder writes by default and what no JSON parser
+    outside Python accepts, so `--json` on such a column broke `jq`, a browser and every other
+    consumer that the flag exists for. They are written as null, as the dashboard already did.
+    """
+    old = tmp_path / "old.csv"
+    new = tmp_path / "new.csv"
+    old.write_text("a,b\n1,2\n3,4\n", encoding="utf-8")
+    new.write_text(INFINITE_COLUMN, encoding="utf-8")
+
+    result = run("diff", str(old), str(new), "--json")
+
+    assert result.exit_code == 0, result.output
+    report = _strict_json(result.stdout)
+    assert report["diff"]["new"]["columns"]["a"]["mean"] is None
+
+
+def test_a_profile_file_stays_json_when_a_statistic_is_not_finite(tmp_path):
+    source = tmp_path / "data.csv"
+    source.write_text(INFINITE_COLUMN, encoding="utf-8")
+    target = tmp_path / "data.profile.json"
+
+    result = run("profile", str(source), "-o", str(target))
+
+    assert result.exit_code == 0, result.output
+    _strict_json(target.read_text(encoding="utf-8"))
+
+
+def test_profiling_a_column_that_is_not_finite_prints_no_numpy_warnings(tmp_path, recwarn):
+    source = tmp_path / "data.csv"
+    source.write_text(INFINITE_COLUMN, encoding="utf-8")
+
+    run("profile", str(source), "-o", str(tmp_path / "out.profile.json"))
+
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+
+def test_a_changelog_goes_into_a_directory_that_does_not_exist_yet(old_csv, new_csv, tmp_path):
+    """`-o` into a missing directory gave a traceback and exit 1, the code the gate fails with.
+
+    A pipeline reading the exit code could not tell that from a refused change. The profile
+    command already creates the directory its output goes in; the changelog now does too.
+    """
+    target = tmp_path / "notes" / "data" / "CHANGELOG.md"
+
+    result = run("diff", str(old_csv), str(new_csv), "-o", str(target))
+
+    assert result.exit_code == 0, result.output
+    assert target.read_text(encoding="utf-8").startswith("# ")
+
+
+def test_a_changelog_that_cannot_be_written_is_an_error_not_a_crash(old_csv, new_csv, tmp_path):
+    result = run("diff", str(old_csv), str(new_csv), "-o", str(tmp_path))
+
+    assert result.exit_code == 2
+    assert "Traceback" not in result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"\x1f\x8bnot really gzip", gzip.compress(b"id,amount\n1,10\n2,20\n" * 50)[:40]],
+    ids=["not-gzip", "cut-short"],
+)
+@pytest.mark.parametrize("command", ["profile", "diff"])
+def test_a_broken_gzip_file_is_an_error_that_names_it(tmp_path, old_csv, content, command):
+    broken = tmp_path / "orders.csv.gz"
+    broken.write_bytes(content)
+    arguments = [str(broken)] if command == "profile" else [str(old_csv), str(broken)]
+
+    result = run(command, *arguments)
+
+    assert result.exit_code == 2, result.output
+    assert "orders.csv.gz" in flat(result)
+    assert result.exception is None or isinstance(result.exception, SystemExit)

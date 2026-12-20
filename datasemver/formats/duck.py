@@ -32,7 +32,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from datasemver.core.models import ColumnStats, DatasetSchema
-from datasemver.formats.utils import MAX_CATEGORY_UNIQUENESS, MAX_TRACKED_CATEGORIES
+from datasemver.formats.utils import (
+    MAX_CATEGORY_UNIQUENESS,
+    MAX_TRACKED_CATEGORIES,
+    keep_finite,
+)
 from datasemver.utils.extras import install_hint as _install_hint
 from datasemver.utils.statistics import OTHER_CATEGORY, QUANTILE_LEVELS
 
@@ -95,6 +99,11 @@ def is_duckdb_readable(source: str | Path) -> bool:
     """Whether this engine can read a source, by the suffix the library dispatches on."""
     name = str(source).lower()
     return any(name.endswith(extension) for extension in DUCKDB_EXTENSIONS)
+
+
+# Columns aggregated per statement. Measured on DuckDB 2.0: 50 keeps a statement's cost linear
+# in its width, and a dataset up to that many columns is still read in a single pass.
+AGGREGATE_BATCH = 50
 
 
 def profile_source(
@@ -187,29 +196,37 @@ def _aggregate(
     columns: list[tuple[str, str]],
     sketch: bool,
 ) -> dict[str, Any]:
-    """Every plain aggregate for every column, in one pass over the file."""
+    """Every plain aggregate for every column, a batch of columns per pass over the file.
+
+    One statement for all of them was one pass, and DuckDB's cost for a statement grows faster
+    than the number of aggregates in it: 400 columns took four times what the same work took
+    in batches, 1,500 ran for minutes and 3,000 crashed the process outright. A batch rereads
+    the file, which a narrow dataset never notices -- it fits in one.
+    """
     quantile = "approx_quantile" if sketch else "quantile_cont"
-    selects: list[str] = []
-    aliases: list[str] = []
+    aggregates: dict[str, Any] = {}
+    for start in range(0, len(columns), AGGREGATE_BATCH):
+        batch = _batch_aggregates(columns[start : start + AGGREGATE_BATCH], start, quantile)
+        row = _one(connection, f"SELECT {', '.join(batch.values())} FROM {relation}")
+        aggregates.update(zip(batch, row, strict=False))
+    return aggregates
 
-    def add(alias: str, expression: str) -> None:
-        aliases.append(alias)
-        selects.append(f"{expression} AS {alias}")
 
-    for index, (name, dtype) in enumerate(columns):
+def _batch_aggregates(columns: list[tuple[str, str]], start: int, quantile: str) -> dict[str, str]:
+    """The aggregates of one batch of columns, by alias, numbered from the batch's offset."""
+    selects: dict[str, str] = {}
+    for index, (name, dtype) in enumerate(columns, start=start):
         quoted = _quoted(name)
-        add(f"nn_{index}", f"count({quoted})")
-        add(f"card_{index}", f"count(DISTINCT {quoted})")
+        selects[f"nn_{index}"] = f"count({quoted})"
+        selects[f"card_{index}"] = f"count(DISTINCT {quoted})"
         if dtype in _NUMERIC:
             value = f"epoch({quoted})" if dtype == "datetime64" else quoted
-            add(f"mean_{index}", f"avg({value})")
-            add(f"std_{index}", f"stddev_pop({value})")
-            add(f"min_{index}", f"min({value})")
-            add(f"max_{index}", f"max({value})")
-            add(f"q_{index}", f"{quantile}({value}, {_LEVELS})")
-
-    row = _one(connection, f"SELECT {', '.join(selects)} FROM {relation}")
-    return dict(zip(aliases, row, strict=False))
+            selects[f"mean_{index}"] = f"avg({value})"
+            selects[f"std_{index}"] = f"stddev_pop({value})"
+            selects[f"min_{index}"] = f"min({value})"
+            selects[f"max_{index}"] = f"max({value})"
+            selects[f"q_{index}"] = f"{quantile}({value}, {_LEVELS})"
+    return {alias: f"{expression} AS {alias}" for alias, expression in selects.items()}
 
 
 def _column_stats(
@@ -243,6 +260,7 @@ def _column_stats(
         # observation it is most likely to have summarised away.
         quantiles[0], quantiles[-1] = stats.minimum, stats.maximum
         stats.quantiles = quantiles
+        keep_finite(stats)
     else:
         _categories(connection, relation, stats, non_null)
     return stats
@@ -251,18 +269,23 @@ def _column_stats(
 def _categories(
     connection: duckdb.DuckDBPyConnection, relation: str, stats: ColumnStats, non_null: int
 ) -> None:
-    """The mode, and the category counts when the column is one.
+    """The mode and the category counts, when the column is a category.
 
-    The mode is taken for every column of values, the counts only for a column whose values
-    repeat -- the same division the dataframe path makes, and for its reason: a column where
-    nearly every value is distinct is an identifier, and the balance of an identifier is not a
-    thing. Ties go to the first value in order, which is what `Series.mode` returns.
+    Both only for a column whose values repeat -- the same division the dataframe path makes,
+    and for its reason: a column where nearly every value is distinct is an identifier, and
+    the balance of an identifier is not a thing. Ties go to the first value in order, which is
+    what `Series.mode` returns.
 
     Which categories survive the cut is only well defined when nothing ties across it. Where
     counts are equal on the boundary, this takes them in value order and the dataframe path
     takes them in whatever order its own version produces; both sum everything below into the
     same bucket, so the balance they report moves by the difference between two equal counts.
     """
+    # Nothing of an identifier is kept, its mode included -- see the dataframe path -- so the
+    # pass over the file that would only have found it is not made.
+    if stats.cardinality / non_null > MAX_CATEGORY_UNIQUENESS:
+        return
+
     quoted = _quoted(stats.name)
     top = _all(
         connection,
@@ -274,9 +297,6 @@ def _categories(
         return
 
     stats.mode = str(top[0][0])
-    if stats.cardinality / non_null > MAX_CATEGORY_UNIQUENESS:
-        return
-
     counts = {str(value): int(count) for value, count in top}
     tail = non_null - sum(counts.values())
     if tail:

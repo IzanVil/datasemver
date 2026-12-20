@@ -151,6 +151,41 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- The duckdb engines profile a wide file instead of crashing on it. Every aggregate of every
+  column went into one statement, and DuckDB's cost for a statement grows faster than its
+  width: 400 columns took four times what the same work takes in batches, 1,500 ran for
+  minutes, and 3,000 took the process down with a segmentation fault -- no message, a core
+  dump. The aggregates now go 50 columns to a statement, so a file up to that width is still
+  read in one pass, and 3,000 columns profile in under half a minute.
+- A CSV whose first row has more fields than its header is refused instead of read with every
+  column shifted. pandas took the first column for an index, so each value landed one column
+  to the left on every row: an `id` holding the amounts, an `amount` holding the stray value,
+  and a comparison reporting a type change and a 900% shift that were never in the data. The
+  same extra value on any later row was already an error. A delimiter ending every line --
+  a common export style that pandas read the same shifted way -- is now read as it is meant.
+- Filling a column that held nothing is no longer a major bump. pandas reads a CSV column of
+  blanks as float64 and a header with no rows as text, so the first values to arrive -- an
+  optional field starting to be filled, a table getting its first rows -- were reported as an
+  incompatible type change; the same column in JSON came out minor. A type is now compared only
+  when both sides have a value to have read it from, and the nulls moving is what is reported.
+- A profile no longer holds a value of a column that identifies. Every text column carried its
+  mode, read by no rule and no view, and on a column where nearly every value is distinct the
+  mode is simply one of them: profiling a users table wrote an email and a password into a file
+  the readme suggests committing. The mode is now kept only for a category, whose values the
+  profile holds in its counts anyway, and the duckdb engines skip the pass that only found it.
+  The readmes say what a profile does contain, so it can be read before it is committed.
+- `--json` and profiles stay valid JSON when a column holds `inf`. Its infinite maximum and its
+  mean that is not a number were written as `Infinity` and `NaN`, which Python reads and `jq`,
+  a browser and every other JSON parser refuse, and numpy printed a screenful of warnings on
+  stderr while working them out. A statistic that is not finite is now left out of the profile,
+  on every engine, and anything written as JSON carries null where such a number would go --
+  what the dashboard already did.
+- An output that cannot be written, or a dataset that cannot be read, is an error with exit
+  code 2 instead of a traceback with exit 1 -- the code the gate refuses a change with, so a
+  pipeline could not tell a mistyped path from a breaking change. `-o` into a directory that
+  does not exist yet creates it, as a profile and a version sidecar already did. A broken or
+  truncated `.csv.gz` is reported by name, rather than as `Not a gzipped file (b'\x1f\x8b')`
+  with no word of which of the two datasets it was.
 - A JSON column that holds a list somewhere other than its first value is profiled instead of
   failing with `unhashable type: 'list'`. Whether a column held arrays, and so had to be
   profiled as text, was read from its first value, which is sound for Parquet and Feather,

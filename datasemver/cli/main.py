@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated
 
@@ -16,7 +17,7 @@ from datasemver import __version__
 from datasemver.core.analyzer import DEFAULT_VERSION, analyze
 from datasemver.core.changelog import render_entry, severity_label, write_changelog
 from datasemver.core.models import AnalysisReport, ColumnStatus, Severity
-from datasemver.core.profile import ProfileError, write_profile
+from datasemver.core.profile import ProfileError, to_json, write_profile
 from datasemver.formats.loader import (
     Engine,
     default_profile_path,
@@ -179,12 +180,13 @@ def diff(
             key=keys,
             engine=chosen.value,
         )
-    except (FileNotFoundError, ValueError, RuleError, InvalidVersionError) as error:
+    except (OSError, ValueError, RuleError, InvalidVersionError) as error:
         error_console.print(f"[bold red]error:[/] {escape(str(error))}")
         raise typer.Exit(code=2) from error
 
     if output is not None:
-        write_changelog(report, output)
+        with _writing(output):
+            write_changelog(report, output)
 
     # Asked before anything is written, because the sidecar is the one output a refused run
     # must not leave behind: it is what the next comparison bumps from, so recording a number
@@ -194,10 +196,11 @@ def diff(
     sidecar = None
     if write_version_sidecar and not refused:
         sidecar = default_version_path(new)
-        write_version(sidecar, report.next_version)
+        with _writing(sidecar):
+            write_version(sidecar, report.next_version)
 
     if as_json:
-        console.print_json(json.dumps(report.model_dump(mode="json")))
+        console.print_json(to_json(report.model_dump(mode="json")))
     else:
         _render_report(report, output, chosen, sidecar)
 
@@ -215,6 +218,21 @@ def _warn_about_memory(
     message = memory_warning(source, engine.value, schema_only=schema_only, key=key)
     if message is not None:
         error_console.print(f"[bold yellow]warning:[/] {escape(message)}")
+
+
+@contextmanager
+def _writing(path: Path | str) -> Iterator[None]:
+    """An output that cannot be written is an error, with the code every other error has.
+
+    Left alone it was a traceback ending in exit 1 -- the code the gate refuses a change with,
+    so a pipeline could not tell a full disk or a mistyped path from a breaking change.
+    """
+    try:
+        yield
+    except OSError as error:
+        reason = error.strerror or str(error)
+        error_console.print(f"[bold red]error:[/] cannot write {escape(str(path))}: {reason}")
+        raise typer.Exit(code=2) from error
 
 
 def _gate_refuses(bump: Severity | None, fail_on: Severity | None) -> bool:
@@ -398,16 +416,19 @@ def dvc(
     # dataset's, since the gate closes on the run and not on any one of them.
     written: dict[str, str] = {}
     if write_version_sidecar and not _gate_refuses(bump, fail_on):
-        written = dvc_integration.write_sidecars(repo, reports)
+        with _writing(repo):
+            written = dvc_integration.write_sidecars(repo, reports)
 
     if output is not None:
-        output.write_text(
-            dvc_integration.render_markdown(reports, skipped, rev, to_rev), encoding="utf-8"
-        )
+        with _writing(output):
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(
+                dvc_integration.render_markdown(reports, skipped, rev, to_rev), encoding="utf-8"
+            )
 
     if as_json:
         payload = dvc_integration.as_payload(reports, skipped, rev, to_rev, list(written))
-        console.print_json(json.dumps(payload))
+        console.print_json(to_json(payload))
     else:
         _render_dvc_run(reports, skipped, rev, to_rev, output, written)
 
@@ -492,14 +513,16 @@ def profile(
         chosen = resolve_engine(engine.value if engine else None)
         _warn_about_memory(source, chosen, schema_only=schema_only)
         schema = load_schema(source, schema_only=schema_only, engine=chosen.value)
-    except (FileNotFoundError, ValueError, ProfileError) as error:
+    except (OSError, ValueError, ProfileError) as error:
         error_console.print(f"[bold red]error:[/] {escape(str(error))}")
         raise typer.Exit(code=2) from error
 
     # The engine that ran is what the profile records, whether it was named on the command
     # line or in the environment. A profile saying it came from somewhere it did not is worse
     # than one saying nothing, because the next reader has no reason to doubt it.
-    destination = write_profile(schema, output or default_profile_path(source), engine=chosen.value)
+    target = output or default_profile_path(source)
+    with _writing(target):
+        destination = write_profile(schema, target, engine=chosen.value)
     size = destination.stat().st_size
     used = f", {chosen.value}" if chosen.is_duckdb else ""
     console.print(
@@ -554,12 +577,12 @@ def show_rules(
     """Print the rules that will be applied, grouped by severity."""
     try:
         rule_set = load_rules(path)
-    except (FileNotFoundError, RuleError) as error:
+    except (OSError, RuleError) as error:
         error_console.print(f"[bold red]error:[/] {escape(str(error))}")
         raise typer.Exit(code=2) from error
 
     if as_json:
-        console.print_json(json.dumps(_rules_payload(rule_set)))
+        console.print_json(to_json(_rules_payload(rule_set)))
     else:
         for severity in EVALUATION_ORDER:
             entries = rule_set.rules.get(severity, [])

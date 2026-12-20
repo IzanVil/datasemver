@@ -6,6 +6,7 @@ import gzip
 import json
 import os
 import re
+import warnings
 from collections.abc import Callable, Iterator
 from enum import Enum
 from pathlib import Path
@@ -372,7 +373,23 @@ def _holds_mappings(series: pd.Series) -> bool:
 
 
 def _read_csv(path: Path) -> pd.DataFrame:
-    return pd.read_csv(path, sep=csv_delimiter(path), keep_default_na=True)
+    """Read a delimited file, never taking its first column for an index.
+
+    pandas does that by itself when the first data row has more fields than the header, and
+    every column then moves one place to the left on every row -- the shape a trailing
+    delimiter gives each line, and also what one stray value on that row gives. `index_col`
+    set to False reads the first as what it is. The second it reads by dropping the value and
+    warning about it, so that warning is the error the same value on any later row already is.
+    """
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", category=pd.errors.ParserWarning)
+        try:
+            return pd.read_csv(path, sep=csv_delimiter(path), keep_default_na=True, index_col=False)
+        except pd.errors.ParserWarning as warning:
+            raise DatasetReadError(
+                f"{path.name} has more fields in its first row than its header names; "
+                "every row needs one field per column"
+            ) from warning
 
 
 def csv_delimiter(path: str | Path) -> str:

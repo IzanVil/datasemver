@@ -163,6 +163,11 @@ This project follows [Semantic Versioning](https://semver.org).
   and a comparison reporting a type change and a 900% shift that were never in the data. The
   same extra value on any later row was already an error. A delimiter ending every line --
   a common export style that pandas read the same shifted way -- is now read as it is meant.
+- Filling a column that held nothing is no longer a major bump. pandas reads a CSV column of
+  blanks as float64 and a header with no rows as text, so the first values to arrive -- an
+  optional field starting to be filled, a table getting its first rows -- were reported as an
+  incompatible type change; the same column in JSON came out minor. A type is now compared only
+  when both sides have a value to have read it from, and the nulls moving is what is reported.
 - A JSON column that holds a list somewhere other than its first value is profiled instead of
   failing with `unhashable type: 'list'`. Whether a column held arrays, and so had to be
   profiled as text, was read from its first value, which is sound for Parquet and Feather,

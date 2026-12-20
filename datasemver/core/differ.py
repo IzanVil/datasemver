@@ -232,7 +232,7 @@ def _column_changes(old: ColumnStats, new: ColumnStats, config: DiffConfig) -> I
 
 
 def _type_changes(old: ColumnStats, new: ColumnStats) -> Iterator[Change]:
-    if old.dtype == new.dtype:
+    if old.dtype == new.dtype or not (_holds_values(old) and _holds_values(new)):
         return
 
     details = {"dtype_old": old.dtype, "dtype_new": new.dtype}
@@ -250,6 +250,20 @@ def _type_changes(old: ColumnStats, new: ColumnStats) -> Iterator[Change]:
             description=f"Column '{new.name}' changed type from {old.dtype} to {new.dtype}",
             details=details,
         )
+
+
+def _holds_values(stats: ColumnStats) -> bool:
+    """Whether a column has a value its type could have been read from.
+
+    A column of nothing but nulls has a type only by default: pandas reads blanks in a CSV as
+    float64 and a header with no rows as text. Comparing that default against the type of the
+    first values to arrive reported an optional field being filled in, or a table getting its
+    first rows, as an incompatible type change. The nulls moving says what happened instead.
+
+    Parquet declares its types, so there a column of nulls does have one; a declared type
+    changing on a column nobody had a value of is the case this gives up, and the rarer one.
+    """
+    return stats.row_count > 0 and stats.null_ratio < 1.0
 
 
 def _null_changes(old: ColumnStats, new: ColumnStats, config: DiffConfig) -> Iterator[Change]:

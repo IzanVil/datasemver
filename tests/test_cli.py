@@ -595,3 +595,54 @@ def test_profile_warns_before_a_load_that_may_not_fit(monkeypatch, tmp_path, old
     assert result.exit_code == 0
     assert "--engine duckdb" in " ".join(result.stderr.split())
     assert (tmp_path / "old.profile.json").exists()
+
+
+def _strict_json(text: str):
+    """Parse JSON as a browser or `jq` would: `NaN` and `Infinity` are not JSON."""
+
+    def refuse(token):
+        raise ValueError(f"{token} is not JSON")
+
+    return json.loads(text, parse_constant=refuse)
+
+
+INFINITE_COLUMN = "a,b\ninf,nan\n-inf,NaN\n1e308,1\n"
+
+
+def test_json_output_stays_json_when_a_statistic_is_not_finite(tmp_path):
+    """A column holding `inf` has an infinite maximum and no mean, and both were printed bare.
+
+    `NaN` and `Infinity` are what Python's encoder writes by default and what no JSON parser
+    outside Python accepts, so `--json` on such a column broke `jq`, a browser and every other
+    consumer that the flag exists for. They are written as null, as the dashboard already did.
+    """
+    old = tmp_path / "old.csv"
+    new = tmp_path / "new.csv"
+    old.write_text("a,b\n1,2\n3,4\n", encoding="utf-8")
+    new.write_text(INFINITE_COLUMN, encoding="utf-8")
+
+    result = run("diff", str(old), str(new), "--json")
+
+    assert result.exit_code == 0, result.output
+    report = _strict_json(result.stdout)
+    assert report["diff"]["new"]["columns"]["a"]["mean"] is None
+
+
+def test_a_profile_file_stays_json_when_a_statistic_is_not_finite(tmp_path):
+    source = tmp_path / "data.csv"
+    source.write_text(INFINITE_COLUMN, encoding="utf-8")
+    target = tmp_path / "data.profile.json"
+
+    result = run("profile", str(source), "-o", str(target))
+
+    assert result.exit_code == 0, result.output
+    _strict_json(target.read_text(encoding="utf-8"))
+
+
+def test_profiling_a_column_that_is_not_finite_prints_no_numpy_warnings(tmp_path, recwarn):
+    source = tmp_path / "data.csv"
+    source.write_text(INFINITE_COLUMN, encoding="utf-8")
+
+    run("profile", str(source), "-o", str(tmp_path / "out.profile.json"))
+
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]

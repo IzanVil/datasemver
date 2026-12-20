@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Annotated
 
@@ -16,7 +15,7 @@ from datasemver import __version__
 from datasemver.core.analyzer import DEFAULT_VERSION, analyze
 from datasemver.core.changelog import render_entry, severity_label, write_changelog
 from datasemver.core.models import AnalysisReport, ColumnStatus, Severity
-from datasemver.core.profile import ProfileError, write_profile
+from datasemver.core.profile import ProfileError, to_json, write_profile
 from datasemver.formats.loader import (
     Engine,
     default_profile_path,
@@ -197,7 +196,7 @@ def diff(
         write_version(sidecar, report.next_version)
 
     if as_json:
-        console.print_json(json.dumps(report.model_dump(mode="json")))
+        console.print_json(to_json(report.model_dump(mode="json")))
     else:
         _render_report(report, output, chosen, sidecar)
 
@@ -407,7 +406,7 @@ def dvc(
 
     if as_json:
         payload = dvc_integration.as_payload(reports, skipped, rev, to_rev, list(written))
-        console.print_json(json.dumps(payload))
+        console.print_json(to_json(payload))
     else:
         _render_dvc_run(reports, skipped, rev, to_rev, output, written)
 
@@ -559,7 +558,7 @@ def show_rules(
         raise typer.Exit(code=2) from error
 
     if as_json:
-        console.print_json(json.dumps(_rules_payload(rule_set)))
+        console.print_json(to_json(_rules_payload(rule_set)))
     else:
         for severity in EVALUATION_ORDER:
             entries = rule_set.rules.get(severity, [])

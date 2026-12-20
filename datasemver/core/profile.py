@@ -85,24 +85,25 @@ def write_profile(schema: DatasetSchema, path: str | Path, engine: str | None = 
     return destination
 
 
-def read_profile(path: str | Path) -> DatasetSchema:
+def read_profile(path: str | Path, *, label: str | None = None) -> DatasetSchema:
     """Read a profile back, refusing one this version cannot be trusted to understand."""
     source = Path(path)
+    display = label or str(source)
     if not source.exists():
-        raise FileNotFoundError(f"profile not found: {source}")
+        raise FileNotFoundError(f"profile not found: {display}")
 
     try:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
-        raise ProfileError(f"{source} is not valid JSON: {error}") from error
+        raise ProfileError(f"{display} is not valid JSON: {error}") from error
 
     if not isinstance(payload, dict):
-        raise ProfileError(f"{source} does not hold a profile: expected an object")
+        raise ProfileError(f"{display} does not hold a profile: expected an object")
 
     version = payload.get("profile_version")
     if version is not None and isinstance(version, int) and version > PROFILE_VERSION:
         raise ProfileError(
-            f"{source} was written in profile format {version}, and this DataSemver "
+            f"{display} was written in profile format {version}, and this DataSemver "
             f"({_library_version()}) reads up to {PROFILE_VERSION}. Upgrade to read it."
         )
 
@@ -110,7 +111,7 @@ def read_profile(path: str | Path) -> DatasetSchema:
         return Profile.model_validate(payload).dataset
     except ValidationError as error:
         problem = _first_problem(error)
-        raise ProfileError(f"{source} is not a readable profile: {problem}") from error
+        raise ProfileError(f"{display} is not a readable profile: {problem}") from error
 
 
 def _first_problem(error: ValidationError) -> str:

@@ -110,6 +110,7 @@ def load_sql(source: str) -> pd.DataFrame:
 
     url, table = split_source(source)
     engine = _engine(url, source)
+    _check_sqlite_file(engine.url, source)
     try:
         with engine.connect() as connection:
             return pd.read_sql_table(table, connection)
@@ -216,3 +217,18 @@ def _dataset_read_error(message: str) -> Exception:
     from datasemver.formats.loader import DatasetReadError
 
     return DatasetReadError(message)
+
+
+def _check_sqlite_file(url: Any, source: str) -> None:
+    """Refuse a missing SQLite file before connecting creates an empty one."""
+    from pathlib import Path
+
+    if url.get_backend_name() != "sqlite":
+        return
+    database = url.database
+    if not database or database == ":memory:" or url.query.get("mode") == "memory":
+        return
+    if not Path(database).exists():
+        raise _dataset_read_error(
+            f"SQLite database file not found: '{database}' ({redacted(source)})"
+        )

@@ -205,8 +205,12 @@ def test_a_missing_table_is_named(database):
 
 
 def test_a_database_that_is_not_there_reports_rather_than_traces(tmp_path):
-    with pytest.raises(DatasetReadError):
-        load_sql(f"sqlite:///{tmp_path / 'absent.db'}#customers")
+    missing = tmp_path / "absent.db"
+    with pytest.raises(DatasetReadError, match="not found") as raised:
+        load_sql(f"sqlite:///{missing}#customers")
+
+    assert not missing.exists()
+    assert "no table" not in str(raised.value).lower()
 
 
 def test_an_unreachable_server_reports_rather_than_traces():

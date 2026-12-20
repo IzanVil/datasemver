@@ -271,7 +271,13 @@ def diff_history(
     except DatasetNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
 
-    return run_analysis(old_path, new_path, current_version or _as_semver(old), None)
+    return run_analysis(
+        old_path,
+        new_path,
+        current_version or _as_semver(old),
+        None,
+        names=(f"{dataset} v{old}", f"{dataset} v{new}"),
+    )
 
 
 async def store_upload(
@@ -520,7 +526,7 @@ def _side(path: Path, name: str | None) -> tuple[DatasetSchema, Any]:
     row comparison below reads that rather than trying to load a file that describes one.
     """
     if is_profile(path):
-        return read_profile(path), None
+        return read_profile(path, label=name), None
     frame = load_frame(path)
     _refuse_a_wide_table(frame.shape[1], name or describe_source(path))
     return schema_from_frame(frame, source=name or describe_source(path)), frame

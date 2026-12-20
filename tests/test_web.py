@@ -1002,3 +1002,36 @@ def test_a_feather_upload_of_one_enormous_batch_is_refused_without_decoding_it(
     assert bomb.stat().st_size < tight.max_upload_bytes
     assert response.status_code == 413
     assert "once decompressed" in response.json()["detail"]
+
+
+def test_unreadable_profile_error_uses_uploaded_name_not_temp_path(client, old_csv, tmp_path):
+    """Error details for an unreadable profile upload must name the upload, not the temp file."""
+    broken = tmp_path / f"bad{PROFILE_SUFFIX}"
+    broken.write_text('{"profile_version": 1}', encoding="utf-8")
+
+    with broken.open("rb") as profile, old_csv.open("rb") as new:
+        response = client.post(
+            "/api/diff",
+            files={
+                "old": (f"clientes_v1{PROFILE_SUFFIX}", profile, "application/json"),
+                "new": ("clientes_v2.csv", new, "text/csv"),
+            },
+        )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert f"clientes_v1{PROFILE_SUFFIX}" in detail
+    assert "/tmp/" not in detail
+    assert "old.profile.json" not in detail
+
+
+def test_history_diff_reports_dataset_and_version_not_server_paths(client, datasets_dir):
+    """History comparisons should identify datasets by name and version, not server paths."""
+    response = client.get("/api/history/customers/diff?old=1&new=2")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["old_source"] == "customers v1"
+    assert body["new_source"] == "customers v2"
+    assert str(datasets_dir) not in body["old_source"]
+    assert str(datasets_dir) not in body["new_source"]

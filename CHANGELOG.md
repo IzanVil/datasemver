@@ -180,6 +180,12 @@ This project follows [Semantic Versioning](https://semver.org).
   stderr while working them out. A statistic that is not finite is now left out of the profile,
   on every engine, and anything written as JSON carries null where such a number would go --
   what the dashboard already did.
+- An output that cannot be written, or a dataset that cannot be read, is an error with exit
+  code 2 instead of a traceback with exit 1 -- the code the gate refuses a change with, so a
+  pipeline could not tell a mistyped path from a breaking change. `-o` into a directory that
+  does not exist yet creates it, as a profile and a version sidecar already did. A broken or
+  truncated `.csv.gz` is reported by name, rather than as `Not a gzipped file (b'\x1f\x8b')`
+  with no word of which of the two datasets it was.
 - A JSON column that holds a list somewhere other than its first value is profiled instead of
   failing with `unhashable type: 'list'`. Whether a column held arrays, and so had to be
   profiled as text, was read from its first value, which is sound for Parquet and Feather,

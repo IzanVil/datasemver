@@ -7,7 +7,9 @@ import json
 import os
 import re
 import warnings
+import zlib
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from enum import Enum
 from pathlib import Path
 from typing import TextIO
@@ -381,7 +383,7 @@ def _read_csv(path: Path) -> pd.DataFrame:
     set to False reads the first as what it is. The second it reads by dropping the value and
     warning about it, so that warning is the error the same value on any later row already is.
     """
-    with warnings.catch_warnings():
+    with _decompressing(path), warnings.catch_warnings():
         warnings.filterwarnings("error", category=pd.errors.ParserWarning)
         try:
             return pd.read_csv(path, sep=csv_delimiter(path), keep_default_na=True, index_col=False)
@@ -444,10 +446,28 @@ def detect_delimiter(path: str | Path, default: str = DEFAULT_DELIMITER) -> str:
     return best
 
 
+@contextmanager
+def _decompressing(path: Path) -> Iterator[None]:
+    """Turn a broken gzip file into an error that names it.
+
+    Python reports one as `Not a gzipped file (b'\\x1f\\x8b')` or `Compressed file ended before
+    the end-of-stream marker was reached`, with neither the file nor a hint of which of the
+    two datasets it was, and as an `OSError` or an `EOFError`, which the command line did not
+    expect from a read and showed as a traceback.
+    """
+    try:
+        yield
+    except (gzip.BadGzipFile, EOFError, zlib.error) as error:
+        raise DatasetReadError(f"{path.name} is not a readable gzip file: {error}") from error
+
+
 def _sample_lines(path: Path) -> list[str]:
     """Read the first few non-empty lines from a plain or gzip-compressed text file."""
     opener = gzip.open if path.name.lower().endswith(".gz") else open
-    with opener(path, "rt", encoding="utf-8", errors="replace", newline="") as handle:
+    with (
+        _decompressing(path),
+        opener(path, "rt", encoding="utf-8", errors="replace", newline="") as handle,
+    ):
         lines = []
         for line in handle:
             stripped = line.strip("\r\n")

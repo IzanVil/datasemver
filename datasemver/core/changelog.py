@@ -40,6 +40,9 @@ def write_changelog(report: AnalysisReport, path: str | Path) -> Path:
     entry = render_entry(report)
 
     if not path.exists():
+        # The directory too, as a profile and a version sidecar already do: the changelog is
+        # the one output whose missing directory used to end the run with a traceback.
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_changelog(report), encoding="utf-8")
         return path
 

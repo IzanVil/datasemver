@@ -59,14 +59,20 @@ pytestmark = pytest.mark.perf
 runner = CliRunner()
 
 # The geometry of the generated bomb, and the ceiling as a multiple of the file's size on
-# disk. The block repeats inside the deflate window, so the archive is a thousandth of its
-# content: that ratio is what leaves room for the ceiling to sit -- above the honest cost,
-# which the 1 MB read cap dominates and which measured 1.5 to 3.9 MB across runs, and far
-# below a whole-body materialisation, which would peak at the decompressed size.
+# disk. That ratio is what leaves room for the ceiling to sit -- above the honest cost, which
+# the 1 MB read cap dominates and which measured 1.5 to 3.9 MB across runs, and far below a
+# whole-body materialisation, which would peak at the decompressed size.
+#
+# The ratio belongs to whichever deflate the runner's Python was built with, not to the data.
+# A block of distinct numbered lines compressed a thousandfold under classic zlib, 187-fold
+# under the zlib-ng of CPython 3.15 on Linux and 82-fold on Windows -- short of the 128 the
+# geometry needs, which failed the run before it measured anything. One short line repeated
+# is what every deflate compresses best: 1028-fold here at the default level, 206-fold even at
+# level 1. The geometry below holds for any ratio from about 170 up.
 UPLOAD_LIMIT = 1 * 1024 * 1024
 CEILING_MULTIPLE = 64
-BOMB_BLOCK = b"".join(f"{index:04d},0123456789abcdef\n".encode() for index in range(80)) * 5
-BOMB_BLOCKS = 8000
+BOMB_BLOCK = b"0,0\n" * 2200
+BOMB_BLOCKS = 20000
 
 # Every entry point that decodes rows. The footer path may construct `ParquetFile` and read
 # its `.metadata`; anything here is a full read by definition. The spy does not record and

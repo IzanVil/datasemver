@@ -151,6 +151,13 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- A `sqlite:///` source naming a file that does not exist is refused as missing. Connecting
+  used to create an empty database at that path, and the error that followed said the table
+  was not there, which sent the search to the wrong place and left a stray file behind.
+- The dashboard no longer shows paths on the server. An unreadable profile upload was named
+  by its temporary file, and a comparison from the history by the absolute path of each
+  version under the datasets directory; they are now named by the file that was uploaded and
+  by the dataset and its version.
 - The duckdb engines profile a wide file instead of crashing on it. Every aggregate of every
   column went into one statement, and DuckDB's cost for a statement grows faster than its
   width: 400 columns took four times what the same work takes in batches, 1,500 ran for

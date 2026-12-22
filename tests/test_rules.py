@@ -134,13 +134,15 @@ def test_threshold_rule_without_its_metric_does_not_match():
     assert rules.classify(change(ChangeType.ROW_COUNT_DECREASED)).severity is None
 
 
-def test_empty_rules_file_classifies_nothing(tmp_path):
-    path = tmp_path / "empty.yaml"
-    path.write_text("", encoding="utf-8")
+@pytest.mark.parametrize("contents", ["", "major: {}", "minor: []"])
+def test_rules_file_without_rules_is_rejected(tmp_path, contents):
+    with pytest.raises(RuleError, match="at least one rule"):
+        rules_from(contents, tmp_path)
 
-    rules = load_rules(path)
 
-    assert rules.classify(change(ChangeType.COLUMN_REMOVED)).severity is None
+def test_rules_file_rejects_identical_rules_at_different_severities(tmp_path):
+    with pytest.raises(RuleError, match="column_removed"):
+        rules_from("minor: [column_removed]\nmajor: [column_removed]\n", tmp_path)
 
 
 def test_severity_with_no_rules_is_accepted():

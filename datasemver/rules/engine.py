@@ -114,7 +114,19 @@ class RuleSet:
         path = Path(path)
         if not path.exists():
             raise FileNotFoundError(f"rules file not found: {path}")
-        return cls.from_mapping(_load_yaml(path.read_text(encoding="utf-8")) or {})
+        rule_set = cls.from_mapping(_load_yaml(path.read_text(encoding="utf-8")) or {})
+        if not any(rule_set.rules.values()) and not rule_set.ignored:
+            raise RuleError("rules file must contain at least one rule")
+
+        assigned: dict[Rule, Severity] = {}
+        for severity, rules in rule_set.rules.items():
+            for rule in rules:
+                previous = assigned.setdefault(rule, severity)
+                if previous != severity:
+                    raise RuleError(
+                        f"rule {rule.name!r} appears under both {previous.value} and {severity.value}"
+                    )
+        return rule_set
 
     @classmethod
     def from_mapping(cls, mapping: dict[str, Any]) -> RuleSet:

@@ -48,7 +48,7 @@ class _NoAliasLoader(yaml.SafeLoader):
     the blow-up after it has happened.
     """
 
-    def compose_node(self, parent: Node | None, index: int) -> Any:
+    def compose_node(self, parent: Node | None, index: Node | int | None) -> Any:
         if self.check_event(yaml.events.AliasEvent):
             self.get_event()
             raise RuleError("a rules file may not use YAML aliases")

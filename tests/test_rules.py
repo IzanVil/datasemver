@@ -134,13 +134,15 @@ def test_threshold_rule_without_its_metric_does_not_match():
     assert rules.classify(change(ChangeType.ROW_COUNT_DECREASED)).severity is None
 
 
-def test_empty_rules_file_classifies_nothing(tmp_path):
-    path = tmp_path / "empty.yaml"
-    path.write_text("", encoding="utf-8")
+@pytest.mark.parametrize("contents", ["", "major: {}", "minor: []"])
+def test_rules_file_without_rules_is_rejected(tmp_path, contents):
+    with pytest.raises(RuleError, match="at least one rule"):
+        rules_from(contents, tmp_path)
 
-    rules = load_rules(path)
 
-    assert rules.classify(change(ChangeType.COLUMN_REMOVED)).severity is None
+def test_rules_file_rejects_identical_rules_at_different_severities(tmp_path):
+    with pytest.raises(RuleError, match="column_removed"):
+        rules_from("minor: [column_removed]\nmajor: [column_removed]\n", tmp_path)
 
 
 def test_severity_with_no_rules_is_accepted():
@@ -282,6 +284,33 @@ def test_the_shorthand_for_a_threshold_still_works(tmp_path):
     rule_set = rules_from("major:\n  - row_count_decrease_greater_than: 20\n", tmp_path)
 
     assert rule_set.rules[Severity.MAJOR][0].threshold == 20
+
+
+def test_same_threshold_rule_with_different_values_is_allowed(tmp_path):
+    rule_set = rules_from(
+        "minor:\n  - row_count_decrease_greater_than: 5\n"
+        "major:\n  - row_count_decrease_greater_than: 20\n",
+        tmp_path,
+    )
+
+    assert rule_set.rules[Severity.MINOR][0].threshold == 5
+    assert rule_set.rules[Severity.MAJOR][0].threshold == 20
+
+
+def test_column_scoped_rule_and_general_rule_are_allowed(tmp_path):
+    rule_set = rules_from(
+        "minor:\n  - row_count_decrease_greater_than: 5\n"
+        "major:\n  - row_count_decrease_greater_than: {threshold: 20, columns: [orders]}\n",
+        tmp_path,
+    )
+
+    assert rule_set.rules[Severity.MINOR][0].columns is None
+    assert rule_set.rules[Severity.MAJOR][0].columns == frozenset({"orders"})
+
+
+def test_ignore_only_rules_file_is_rejected(tmp_path):
+    with pytest.raises(RuleError, match="must contain at least one rule"):
+        rules_from("ignore:\n  - distribution_shift\n", tmp_path)
 
 
 def test_columns_written_as_a_bare_string_is_an_error(tmp_path):

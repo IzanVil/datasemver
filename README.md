@@ -313,7 +313,7 @@ python -m datasemver diff OLD NEW     # equivalent, no installation needed
 | Option | Short | Description |
 | --- | --- | --- |
 | `--rules PATH` | `-r` | Rules file replacing the bundled defaults |
-| `--current-version TEXT` | `-c` | Version the new dataset is bumped from (default `0.0.0`) |
+| `--current-version TEXT` | `-c` | Version the new dataset is bumped from, as `MAJOR.MINOR.PATCH` with an optional leading `v` (default `0.0.0`) |
 | `--output PATH` | `-o` | Write the changelog entry to a file, prepending it if it already exists |
 | `--json` | | Print machine-readable output: the comparison report instead of the tables (`diff`), the rule set instead of the groups (`rules`) |
 | `--fail-on SEVERITY` | | Exit with `1` when the suggested bump reaches `patch`, `minor` or `major` |

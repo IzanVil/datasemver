@@ -151,6 +151,32 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- The `duckdb-sketch` engine keeps every level of a quantile grid between the column's minimum
+  and maximum, in order. DuckDB's `approx_quantile` answers 0 at the top levels of a column
+  whose values are all negative, so a small column of negative values had levels above its
+  maximum, and a comparison of two versions could report a shift that is not in the data.
+- A profile holding values no dataset could have is refused by name, like a malformed one.
+  A `.profile.json` is edited by hand as easily as any file in the repository, and a negative
+  row count, a null ratio of 7.5, a `NaN` mean, a minimum above the maximum, a quantile grid
+  of the wrong length or a dtype no engine writes all turned into a report that read as if
+  the numbers were real. Profiles read from a Parquet footer may still record an Arrow type
+  as written.
+- `datasemver dvc` ends the options before passing a revision or a path to `dvc diff`,
+  `dvc get` and `git show`, so a value starting with `-` is read as a revision or a path
+  rather than as an option of those commands.
+- A CSV that cannot be read is named in the error. An empty file, a row with more fields
+  than the header, and bytes that are not UTF-8 passed pandas' message through on its own,
+  so a comparison did not say which of its two files had failed. A `--key` written as
+  `id,name` is still looked up as one column, and the error now says to repeat `--key` for
+  each column of a composite key.
+- `--current-version` holds to semantic versioning. `01.02.03` and a version with spaces
+  around it were accepted and echoed back in the report as given, though SemVer forbids
+  leading zeros; so were digits from other scripts and a run of `v`s in front. A single
+  leading `v`, as in a git tag, is still accepted, and the help says so.
+- Rows appearing in a dataset that was empty are described as growth from empty, without a
+  percentage. The division fell back to a denominator of one, so 0 to 3 rows read as
+  `+300.00%`, and the made-up figure reached `increase_pct` where a threshold rule could fire
+  on it; such a change now matches `row_count_increased` and no percentage threshold.
 - A `sqlite:///` source naming a file that does not exist is refused as missing. Connecting
   used to create an empty database at that path, and the error that followed said the table
   was not there, which sent the search to the wrong place and left a stray file behind.

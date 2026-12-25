@@ -64,7 +64,7 @@ dev = [
     "httpx2>=2.0",
     "ruff>=0.6",
     "mypy>=1.11",
-    "types-PyYAML>=6",
+    "types-PyYAML>=6.0.12.20261223",
     "pyinstaller>=6.0",  # so the build script is exercised by CI rather than skipped
     "duckdb>=1.1",  # likewise: the engine is checked against the dataframe path in CI
 ]

@@ -195,14 +195,23 @@ def _row_count_changes(old: DatasetSchema, new: DatasetSchema) -> Iterator[Chang
         return
 
     delta = new.row_count - old.row_count
-    base = old.row_count or 1
-    percentage = round(abs(delta) / base * 100, 4)
     metrics = {
         "old_rows": float(old.row_count),
         "new_rows": float(new.row_count),
         "delta": float(delta),
-        "change_pct": percentage,
     }
+
+    if old.row_count == 0:
+        noun = "row" if new.row_count == 1 else "rows"
+        yield Change(
+            type=ChangeType.ROW_COUNT_INCREASED,
+            description=f"Row count grew from empty to {new.row_count} {noun}",
+            metrics=metrics,
+        )
+        return
+
+    percentage = round(abs(delta) / old.row_count * 100, 4)
+    metrics["change_pct"] = percentage
 
     if delta > 0:
         yield Change(

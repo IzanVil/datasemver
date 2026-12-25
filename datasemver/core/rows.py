@@ -69,7 +69,11 @@ def _check_key(frame: pd.DataFrame, key: list[str], source: str) -> None:
     """
     missing = [column for column in key if column not in frame.columns]
     if missing:
-        raise KeyError_(f"{source} has no column {missing[0]!r} to key on")
+        message = f"{source} has no column {missing[0]!r} to key on"
+        parts = [part.strip() for part in missing[0].split(",")]
+        if len(parts) > 1 and all(part in frame.columns for part in parts):
+            message += "; name each column of a composite key separately, repeating --key"
+        raise KeyError_(message)
 
     duplicated = int(frame.duplicated(subset=key).sum())
     if duplicated:

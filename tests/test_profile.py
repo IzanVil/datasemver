@@ -308,3 +308,68 @@ def test_a_profile_holds_no_value_of_a_column_that_identifies(tmp_path, engine):
     for secret in ("example.com", "hunter2", "s3cret!", "qwerty", "letmein"):
         assert secret not in text, secret
     assert "free" in text  # a category is still a category
+
+
+def _tampered_profile(tmp_path, tamper):
+    frame = pd.DataFrame({"age": [30, 41, 25, 38, 52, 47], "plan": ["pro", "free"] * 3})
+    path = tmp_path / f"orders{PROFILE_SUFFIX}"
+    write_profile(schema_from_frame(frame, "orders.csv"), path)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    tamper(
+        payload["dataset"],
+        payload["dataset"]["columns"]["age"],
+        payload["dataset"]["columns"]["plan"],
+    )
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def _set(target, key, value):
+    target[key] = value
+
+
+@pytest.mark.parametrize(
+    ("tamper", "problem"),
+    [
+        (lambda data, age, plan: _set(data, "row_count", -5), "row_count"),
+        (lambda data, age, plan: _set(age, "row_count", -1), "row_count"),
+        (lambda data, age, plan: _set(age, "null_ratio", 7.5), "null_ratio"),
+        (lambda data, age, plan: _set(age, "null_ratio", float("nan")), "null_ratio"),
+        (lambda data, age, plan: _set(age, "cardinality", -2), "cardinality"),
+        (lambda data, age, plan: _set(age, "cardinality", 99), "cardinality"),
+        (lambda data, age, plan: _set(age, "mean", float("nan")), "mean"),
+        (lambda data, age, plan: _set(age, "maximum", float("inf")), "maximum"),
+        (lambda data, age, plan: _set(age, "std", -1.0), "std"),
+        (lambda data, age, plan: _set(age, "minimum", 100.0), "minimum"),
+        (lambda data, age, plan: _set(age, "quantiles", [30.0]), "quantiles"),
+        (lambda data, age, plan: _set(age, "quantiles", [float("inf")] * 11), "quantiles"),
+        (
+            lambda data, age, plan: _set(plan, "category_counts", {"pro": -3, "free": 3}),
+            "category_counts",
+        ),
+        (lambda data, age, plan: _set(age, "dtype", "complex128"), "dtype"),
+    ],
+)
+def test_a_profile_holding_values_no_dataset_could_have_is_refused(tmp_path, tamper, problem):
+    path = _tampered_profile(tmp_path, tamper)
+
+    with pytest.raises(ProfileError, match=rf"orders.*{problem}"):
+        read_profile(path)
+
+
+def test_an_untampered_profile_passes_the_checks(tmp_path):
+    path = _tampered_profile(tmp_path, lambda data, age, plan: None)
+
+    assert read_profile(path).row_count == 6
+
+
+def test_a_footer_profile_may_record_an_arrow_type_as_written(tmp_path):
+    def footer(data, age, plan):
+        data["schema_only"] = True
+        age["dtype"] = "decimal128(10, 2)"
+        age["quantiles"] = None
+
+    assert (
+        read_profile(_tampered_profile(tmp_path, footer)).columns["age"].dtype
+        == "decimal128(10, 2)"
+    )

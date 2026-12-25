@@ -161,6 +161,18 @@ def test_the_sketch_does_not_estimate_the_ends(lognormal):
     assert actual.quantiles[-1] == expected.quantiles[-1] == actual.maximum
 
 
+@pytest.mark.parametrize("rows", [2, 50, 1000])
+def test_the_sketched_grid_stays_between_the_minimum_and_the_maximum(tmp_path, rows):
+    """DuckDB's approx_quantile answers 0 near the top of an all-negative column."""
+    path = tmp_path / "negative.parquet"
+    pd.DataFrame({"amount": [-1000.0 - i for i in range(rows)]}).to_parquet(path)
+
+    column = duck(path, "duckdb-sketch").columns["amount"]
+
+    assert all(column.minimum <= level <= column.maximum for level in column.quantiles)
+    assert column.quantiles == sorted(column.quantiles)
+
+
 def test_the_sketch_estimates_the_grid_and_nothing_else(lognormal):
     """Cardinality and category balance stay exact: a sketch of those invents changes."""
     expected = load_schema(lognormal)
@@ -561,3 +573,11 @@ def test_a_wide_file_is_profiled_like_the_dataframe_path(tmp_path):
             expected.cardinality,
             expected.mean,
         ), name
+
+
+def test_a_file_duckdb_cannot_read_is_an_error_that_names_it(tmp_path):
+    path = tmp_path / "orders.csv"
+    path.write_bytes(b"a,b\n\xd0\x9f\xff\xfe,1\n" * 3)
+
+    with pytest.raises(DuckDBError, match=r"orders\.csv"):
+        duck(path)

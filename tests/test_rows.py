@@ -129,6 +129,13 @@ def test_a_key_that_is_not_a_column_is_refused_by_name():
         compare(rows, rows.copy(), ["nope"])
 
 
+def test_a_comma_joined_key_points_at_naming_each_column():
+    rows = frame(id=[1, 2], v=["a", "b"])
+
+    with pytest.raises(KeyError_, match="name each column of a composite key separately"):
+        compare(rows, rows.copy(), ["id,v"])
+
+
 def test_a_repeated_key_is_refused_with_its_count():
     """Which of the rows sharing a key is the one that changed? There is no answer to guess."""
     old = frame(id=[1, 1, 2], v=["a", "a", "b"])

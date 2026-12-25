@@ -28,6 +28,15 @@ THRESHOLD_RULES: dict[str, tuple[ChangeType, str]] = {
     "cardinality_change_greater_than": (ChangeType.CARDINALITY_CHANGED, "change_pct"),
 }
 
+DATASET_WIDE_CHANGES = frozenset(
+    {
+        ChangeType.ROW_COUNT_INCREASED,
+        ChangeType.ROW_COUNT_DECREASED,
+        ChangeType.ROWS_MODIFIED,
+        ChangeType.ROWS_REPLACED,
+    }
+)
+
 EVALUATION_ORDER = (Severity.MAJOR, Severity.MINOR, Severity.PATCH)
 
 # Not a severity: a list of changes to detect, report and deliberately not count.
@@ -189,7 +198,7 @@ def _parse_rule(entry: object) -> Rule:
 
     `column_removed` is the whole rule; `row_count_decrease_greater_than: 20` is the
     shorthand a threshold rule has always had; and a mapping opens both settings at once,
-    `nulls_introduced: {columns: [user_id]}` or `{threshold: 20, columns: [orders]}`.
+    `nulls_introduced: {columns: [user_id]}` or `{threshold: 20, columns: [amount]}`.
     """
     if isinstance(entry, str):
         return Rule(name=entry, change_type=_parse_change_type(entry))
@@ -218,11 +227,13 @@ def _rule_from_options(name: str, options: dict[str, object]) -> Rule:
         raise RuleError(f"rule {name!r} does not take {sorted(unknown)!r}")
 
     columns = _parse_columns(name, options.get("columns"))
-    if "threshold" not in options:
-        return Rule(name=name, change_type=_parse_change_type(name), columns=columns)
-
-    rule = _rule_with_threshold(name, options["threshold"])
-    return replace(rule, columns=columns)
+    if "threshold" in options:
+        rule = replace(_rule_with_threshold(name, options["threshold"]), columns=columns)
+    else:
+        rule = Rule(name=name, change_type=_parse_change_type(name), columns=columns)
+    if columns is not None and rule.change_type in DATASET_WIDE_CHANGES:
+        raise RuleError(f"rule {name!r} is about the whole dataset and takes no columns")
+    return rule
 
 
 def _parse_columns(name: str, value: object) -> frozenset[str] | None:

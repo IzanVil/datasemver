@@ -74,8 +74,8 @@ minor:
 
 ## Scoping a rule to columns
 
-Any rule takes a `columns` list, which is what turns a rule set into a contract about
-particular data rather than one sensitivity applied everywhere:
+Any rule about a column takes a `columns` list, which is what turns a rule set into a contract
+about particular data rather than one sensitivity applied everywhere:
 
 ```yaml
 major:
@@ -83,7 +83,7 @@ major:
   - nulls_introduced: {columns: [user_id, email]}   # these two, never
 minor:
   - nulls_introduced                                 # anywhere else, tolerable
-  - row_count_decrease_greater_than: {threshold: 20, columns: [orders]}
+  - mean_shift_greater_than: {threshold: 20, columns: [amount]}
 
 ignore:
   - distribution_shift: {columns: [ingested_at, loaded_at]}
@@ -97,6 +97,12 @@ Without column scoping the only way to tolerate a column that drifts by design i
 threshold for every column at once, which spends the signal everywhere to silence it in one
 place.
 
+The rules about the whole dataset, `row_count_*`, `rows_modified*` and `rows_replaced*`, have
+no column to match, so they refuse a `columns` list rather than become rules that never fire.
+
 An unknown rule name, an unknown severity, a threshold on a rule that does not take one, or a
 `columns` written as a bare string instead of a list raises an error instead of being silently
-ignored.
+ignored. So does a rules file with no rules, or with nothing but an `ignore` list: it would
+classify nothing, and `--fail-on` could never fire. A rule written identically under two
+severities is refused too; the same rule with a different threshold or different columns under
+each severity is how tiers are written, and stays valid.

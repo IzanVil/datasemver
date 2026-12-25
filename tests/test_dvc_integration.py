@@ -58,9 +58,12 @@ class FakeDvc:
         raise AssertionError(f"unexpected dvc command: {arguments}")
 
     def serve(self, arguments: list[str]) -> str:
-        path = arguments[2]
-        rev = arguments[arguments.index("--rev") + 1]
-        destination = arguments[arguments.index("--out") + 1]
+        options = dict(
+            item.split("=", 1) for item in arguments[1 : arguments.index("--")] if "=" in item
+        )
+        path = arguments[-1]
+        rev = options["--rev"]
+        destination = options["--out"]
         try:
             body = self.contents[(rev, path)]
         except KeyError:
@@ -257,7 +260,7 @@ def test_the_previous_version_comes_from_dvc_and_not_from_git(workspace, fake):
     fetches = [call for call in stub.calls if call[0] == "get"]
     assert len(fetches) == 1
     assert "data/customers.csv" in fetches[0]
-    assert "HEAD^" in fetches[0]
+    assert "--rev=HEAD^" in fetches[0]
 
 
 def test_the_working_tree_is_read_from_disk_rather_than_fetched(workspace, fake):
@@ -267,11 +270,7 @@ def test_the_working_tree_is_read_from_disk_rather_than_fetched(workspace, fake)
 
     dvc.analyse(repo=workspace, rev="HEAD^")
 
-    assert [
-        call
-        for call in stub.calls
-        if call[0] == "get" and "--rev" in call and call[call.index("--rev") + 1] != "HEAD^"
-    ] == []
+    assert [call for call in stub.calls if call[0] == "get" and "--rev=HEAD^" not in call] == []
 
 
 def test_both_sides_are_fetched_when_two_revisions_are_named(workspace, fake):
@@ -300,7 +299,7 @@ def test_a_rename_reads_each_side_by_its_own_name(workspace, fake):
     (report,) = reports
     assert report.renamed_from == "data/old.csv"
     assert report.path == "data/customers.csv"
-    assert stub.calls[1][2] == "data/old.csv", "the old side was fetched under its old name"
+    assert stub.calls[1][-1] == "data/old.csv", "the old side was fetched under its old name"
 
 
 def test_an_added_dataset_is_skipped_with_a_reason(workspace, fake):
@@ -775,3 +774,27 @@ def test_the_json_names_no_files_when_none_were_written(workspace, fake):
     result = runner.invoke(app, ["dvc", "--repo", str(workspace), "--json"])
 
     assert json.loads(result.stdout)["version_files"] == []
+
+
+def test_revisions_and_paths_reach_dvc_after_the_separator(workspace, fake):
+    stub = fake(MODIFIED, {("-x", "data/customers.csv"): OLD_CSV})
+
+    dvc.analyse(repo=workspace, rev="-x")
+
+    diff, get = stub.calls
+    assert diff[diff.index("--") + 1 :] == ["-x"]
+    assert get[get.index("--") + 1 :] == [str(workspace), "data/customers.csv"]
+    assert "--rev=-x" in get
+
+
+def test_a_recorded_version_is_read_with_git_options_closed(monkeypatch):
+    seen = []
+
+    def run(arguments, **kwargs):
+        seen.append(arguments)
+        return subprocess.CompletedProcess(arguments, 0, stdout="1.2.3\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    assert dvc.recorded_version(Path(), "data/customers.csv", "-x") == "1.2.3"
+    assert seen[0][:3] == ["git", "show", "--end-of-options"]

@@ -151,6 +151,9 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- `datasemver dvc` ends the options before passing a revision or a path to `dvc diff`,
+  `dvc get` and `git show`, so a value starting with `-` is read as a revision or a path
+  rather than as an option of those commands.
 - A CSV that cannot be read is named in the error. An empty file, a row with more fields
   than the header, and bytes that are not UTF-8 passed pandas' message through on its own,
   so a comparison did not say which of its two files had failed. A `--key` written as

@@ -161,6 +161,18 @@ def test_the_sketch_does_not_estimate_the_ends(lognormal):
     assert actual.quantiles[-1] == expected.quantiles[-1] == actual.maximum
 
 
+@pytest.mark.parametrize("rows", [2, 50, 1000])
+def test_the_sketched_grid_stays_between_the_minimum_and_the_maximum(tmp_path, rows):
+    """DuckDB's approx_quantile answers 0 near the top of an all-negative column."""
+    path = tmp_path / "negative.parquet"
+    pd.DataFrame({"amount": [-1000.0 - i for i in range(rows)]}).to_parquet(path)
+
+    column = duck(path, "duckdb-sketch").columns["amount"]
+
+    assert all(column.minimum <= level <= column.maximum for level in column.quantiles)
+    assert column.quantiles == sorted(column.quantiles)
+
+
 def test_the_sketch_estimates_the_grid_and_nothing_else(lognormal):
     """Cardinality and category balance stay exact: a sketch of those invents changes."""
     expected = load_schema(lognormal)

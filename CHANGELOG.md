@@ -151,6 +151,12 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- A profile holding values no dataset could have is refused by name, like a malformed one.
+  A `.profile.json` is edited by hand as easily as any file in the repository, and a negative
+  row count, a null ratio of 7.5, a `NaN` mean, a minimum above the maximum, a quantile grid
+  of the wrong length or a dtype no engine writes all turned into a report that read as if
+  the numbers were real. Profiles read from a Parquet footer may still record an Arrow type
+  as written.
 - `datasemver dvc` ends the options before passing a revision or a path to `dvc diff`,
   `dvc get` and `git show`, so a value starting with `-` is read as a revision or a path
   rather than as an option of those commands.

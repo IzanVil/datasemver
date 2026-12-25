@@ -20,7 +20,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from datasemver.core.models import DatasetSchema
+from datasemver.core.models import ColumnStats, DatasetSchema
+from datasemver.utils.statistics import QUANTILE_LEVELS
 
 # A profile is written to be read back by a later version, so it says which shape it is in.
 # Bumped only when a change would make an older reader misinterpret a newer file; adding an
@@ -131,10 +132,62 @@ def read_profile(path: str | Path, *, label: str | None = None) -> DatasetSchema
         )
 
     try:
-        return Profile.model_validate(payload).dataset
+        schema = Profile.model_validate(payload).dataset
     except ValidationError as error:
         problem = _first_problem(error)
         raise ProfileError(f"{display} is not a readable profile: {problem}") from error
+
+    implausible = _implausible(schema)
+    if implausible is not None:
+        raise ProfileError(f"{display} is not a readable profile: {implausible}")
+    return schema
+
+
+PROFILED_DTYPES = frozenset({"bool", "int64", "float64", "datetime64", "string"})
+
+
+def _implausible(schema: DatasetSchema) -> str | None:
+    if schema.row_count < 0:
+        return f"row_count must not be negative, got {schema.row_count}"
+    for column in schema.columns.values():
+        problem = _implausible_column(column, schema.schema_only)
+        if problem is not None:
+            return f"column {column.name!r}: {problem}"
+    return None
+
+
+def _implausible_column(column: ColumnStats, schema_only: bool) -> str | None:
+    if not schema_only and column.dtype not in PROFILED_DTYPES:
+        return f"dtype {column.dtype!r} is not one a profile records"
+    if column.row_count < 0:
+        return f"row_count must not be negative, got {column.row_count}"
+    if not 0.0 <= column.null_ratio <= 1.0:
+        return f"null_ratio must be between 0 and 1, got {column.null_ratio}"
+    if not 0 <= column.cardinality <= column.row_count:
+        return f"cardinality must be between 0 and the row count, got {column.cardinality}"
+    for name in ("mean", "std", "minimum", "maximum"):
+        value = getattr(column, name)
+        if value is not None and not math.isfinite(value):
+            return f"{name} must be a finite number, got {value}"
+    if column.std is not None and column.std < 0:
+        return f"std must not be negative, got {column.std}"
+    low, high = column.minimum, column.maximum
+    if low is not None and high is not None and low > high:
+        return f"minimum {low} is above maximum {high}"
+    return _implausible_shape(column)
+
+
+def _implausible_shape(column: ColumnStats) -> str | None:
+    quantiles = column.quantiles
+    if quantiles is not None:
+        if len(quantiles) != len(QUANTILE_LEVELS):
+            return f"quantiles must hold {len(QUANTILE_LEVELS)} values, got {len(quantiles)}"
+        if not all(math.isfinite(value) for value in quantiles):
+            return "quantiles must be finite numbers"
+    counts = column.category_counts
+    if counts is not None and any(count < 0 for count in counts.values()):
+        return "category_counts must not be negative"
+    return None
 
 
 def _first_problem(error: ValidationError) -> str:

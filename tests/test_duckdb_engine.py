@@ -230,6 +230,30 @@ def test_a_csv_without_a_resolved_delimiter_is_sniffed(old_csv):
     assert sniffed.column_names == load_schema(old_csv).column_names
 
 
+@pytest.mark.parametrize("sketch", [False, True])
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [("empty.csv", b""), ("empty.csv.gz", gzip.compress(b"", mtime=0))],
+    ids=["plain", "gzip"],
+)
+def test_an_empty_csv_is_refused_rather_than_given_a_column(tmp_path, name, content, sketch):
+    path = tmp_path / name
+    path.write_bytes(content)
+
+    with pytest.raises(DuckDBError, match="no header line"):
+        profile_source(path, str(path), sketch=sketch)
+
+
+def test_a_header_named_column0_with_no_rows_is_still_read(tmp_path):
+    path = tmp_path / "header_only.csv"
+    path.write_text("column0\n")
+
+    schema = profile_source(path, str(path))
+
+    assert list(schema.columns) == ["column0"]
+    assert schema.row_count == 0
+
+
 def test_a_column_of_only_nulls_is_profiled_like_one(tmp_path):
     path = tmp_path / "empty_column.parquet"
     pd.DataFrame({"id": [1, 2], "note": pd.Series([None, None], dtype="float64")}).to_parquet(path)

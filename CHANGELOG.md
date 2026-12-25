@@ -151,6 +151,10 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- The `duckdb` and `duckdb-sketch` engines refuse an empty CSV, as the pandas engine does,
+  instead of profiling it as one column named `column0` with no rows. Compared with a real
+  version, that invented column showed up as removed or added. A CSV whose header names a
+  single `column0` and has no rows is still read.
 - A profile holding values no dataset could have is refused by name, like a malformed one.
   A `.profile.json` is edited by hand as easily as any file in the repository, and a negative
   row count, a null ratio of 7.5, a `NaN` mean, a minimum above the maximum, a quantile grid

@@ -259,6 +259,11 @@ def _column_stats(
         # is at its least accurate precisely there, since an extreme value is the single
         # observation it is most likely to have summarised away.
         quantiles[0], quantiles[-1] = stats.minimum, stats.maximum
+        # DuckDB's approx_quantile can answer 0 at the top levels of a column whose values
+        # are all negative, above its maximum. No quantile lies outside the column's range,
+        # and none below the one before it.
+        for level in range(1, len(quantiles) - 1):
+            quantiles[level] = min(max(quantiles[level], quantiles[level - 1]), stats.maximum)
         stats.quantiles = quantiles
         keep_finite(stats)
     else:

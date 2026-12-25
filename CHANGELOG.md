@@ -151,6 +151,10 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- The `duckdb-sketch` engine keeps every level of a quantile grid between the column's minimum
+  and maximum, in order. DuckDB's `approx_quantile` answers 0 at the top levels of a column
+  whose values are all negative, so a small column of negative values had levels above its
+  maximum, and a comparison of two versions could report a shift that is not in the data.
 - A profile holding values no dataset could have is refused by name, like a malformed one.
   A `.profile.json` is edited by hand as easily as any file in the repository, and a negative
   row count, a null ratio of 7.5, a `NaN` mean, a minimum above the maximum, a quantile grid

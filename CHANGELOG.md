@@ -151,6 +151,10 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- Rows appearing in a dataset that was empty are described as growth from empty, without a
+  percentage. The division fell back to a denominator of one, so 0 to 3 rows read as
+  `+300.00%`, and the made-up figure reached `increase_pct` where a threshold rule could fire
+  on it; such a change now matches `row_count_increased` and no percentage threshold.
 - A `sqlite:///` source naming a file that does not exist is refused as missing. Connecting
   used to create an empty database at that path, and the error that followed said the table
   was not there, which sent the search to the wrong place and left a stray file behind.

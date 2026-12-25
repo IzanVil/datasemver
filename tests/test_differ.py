@@ -2,8 +2,9 @@ import pandas as pd
 import pytest
 
 from datasemver.core.differ import DiffConfig, diff_schemas
-from datasemver.core.models import ChangeType, ColumnStatus
+from datasemver.core.models import ChangeType, ColumnStatus, Severity
 from datasemver.formats.loader import load_schema, schema_from_frame
+from datasemver.rules.engine import RuleSet
 
 
 def diff_frames(old: pd.DataFrame, new: pd.DataFrame, config: DiffConfig | None = None):
@@ -221,8 +222,24 @@ def test_empty_dataset_gaining_rows():
     new = schema_from_frame(pd.DataFrame({"id": [1, 2], "name": ["ana", "bruno"]}), "new")
 
     diff = diff_schemas(old, new)
+    grew = diff.of_type(ChangeType.ROW_COUNT_INCREASED)[0]
 
-    assert diff.of_type(ChangeType.ROW_COUNT_INCREASED)[0].metrics["increase_pct"] == 200.0
+    assert grew.description == "Row count grew from empty to 2 rows"
+    assert "increase_pct" not in grew.metrics
+    assert "change_pct" not in grew.metrics
+    assert grew.metrics["new_rows"] == 2.0
+
+
+def test_growth_from_empty_does_not_trip_a_percentage_rule():
+    old = schema_from_frame(pd.DataFrame({"id": []}), "old")
+    new = schema_from_frame(pd.DataFrame({"id": [1, 2, 3]}), "new")
+    rules = RuleSet.from_mapping(
+        {"major": [{"row_count_increase_greater_than": 50}], "minor": ["row_count_increased"]}
+    )
+
+    grew = diff_schemas(old, new).of_type(ChangeType.ROW_COUNT_INCREASED)[0]
+
+    assert rules.classify(grew).severity is Severity.MINOR
 
 
 def test_two_empty_datasets_report_nothing():

@@ -151,6 +151,10 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- `--current-version` holds to semantic versioning. `01.02.03` and a version with spaces
+  around it were accepted and echoed back in the report as given, though SemVer forbids
+  leading zeros; so were digits from other scripts and a run of `v`s in front. A single
+  leading `v`, as in a git tag, is still accepted, and the help says so.
 - Rows appearing in a dataset that was empty are described as growth from empty, without a
   percentage. The division fell back to a denominator of one, so 0 to 3 rows read as
   `+300.00%`, and the made-up figure reached `increase_pct` where a threshold rule could fire

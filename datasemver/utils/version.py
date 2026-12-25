@@ -7,7 +7,7 @@ from pathlib import Path
 
 from datasemver.core.models import Severity
 
-VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+VERSION_PATTERN = re.compile(r"v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
 class InvalidVersionError(ValueError):
@@ -15,7 +15,7 @@ class InvalidVersionError(ValueError):
 
 
 def parse_version(version: str) -> tuple[int, int, int]:
-    match = VERSION_PATTERN.match(version.strip().lstrip("v"))
+    match = VERSION_PATTERN.fullmatch(version)
     if match is None:
         raise InvalidVersionError(f"invalid semantic version: {version!r}")
     major, minor, patch = match.groups()

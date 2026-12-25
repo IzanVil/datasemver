@@ -317,7 +317,7 @@ python -m datasemver diff OLD NEW     # equivalente, sin necesidad de instalar
 | Opción | Corta | Descripción |
 | --- | --- | --- |
 | `--rules PATH` | `-r` | Fichero de reglas que sustituye a las incluidas por defecto |
-| `--current-version TEXT` | `-c` | Versión desde la que se salta el dataset nuevo (por defecto `0.0.0`) |
+| `--current-version TEXT` | `-c` | Versión desde la que se salta el dataset nuevo, como `MAJOR.MINOR.PATCH` con una `v` delante opcional (por defecto `0.0.0`) |
 | `--output PATH` | `-o` | Escribe la entrada de changelog en un fichero, anteponiéndola si ya existe |
 | `--json` | | Imprime la salida en formato legible por máquina: el informe de comparación en lugar de las tablas (`diff`), el conjunto de reglas en lugar de los grupos (`rules`) |
 | `--fail-on SEVERIDAD` | | Sale con `1` cuando el salto sugerido alcanza `patch`, `minor` o `major` |

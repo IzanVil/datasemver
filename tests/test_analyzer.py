@@ -9,7 +9,7 @@ from datasemver.core.analyzer import analyze, analyze_schemas
 from datasemver.core.changelog import render_entry, write_changelog
 from datasemver.core.models import ChangeType, Severity
 from datasemver.formats.loader import schema_from_frame
-from datasemver.utils.version import bump_version
+from datasemver.utils.version import InvalidVersionError, bump_version, parse_version
 
 
 def test_analyze_csv_pair_suggests_major(old_csv, new_csv):
@@ -82,6 +82,21 @@ def test_bump_version_arithmetic():
     assert bump_version("1.2.3", Severity.MINOR) == "1.3.0"
     assert bump_version("1.2.3", Severity.PATCH) == "1.2.4"
     assert bump_version("1.2.3", None) == "1.2.3"
+
+
+@pytest.mark.parametrize(
+    "version", ["01.2.3", "1.02.3", "1.2.03", " 1.2.3 ", "1.2.3\n", "vv1.2.3", "\u0661.2.3"]
+)
+def test_versions_outside_semver_are_refused(version):
+    with pytest.raises(InvalidVersionError):
+        parse_version(version)
+
+
+@pytest.mark.parametrize(
+    ("version", "parsed"), [("0.0.0", (0, 0, 0)), ("10.20.30", (10, 20, 30)), ("v1.2.3", (1, 2, 3))]
+)
+def test_semver_triplets_and_a_tag_prefix_are_accepted(version, parsed):
+    assert parse_version(version) == parsed
 
 
 def test_changelog_is_prepended_to_a_file_without_a_title(old_csv, new_csv, tmp_path):

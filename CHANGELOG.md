@@ -151,6 +151,15 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- A `columns` list on a rule about the whole dataset, `row_count_*`, `rows_modified*` or
+  `rows_replaced*`, is refused. Those changes have no column, so a scoped rule matched nothing
+  and never fired, whatever the rows did. `docs/rules.md` used one as its example of a threshold
+  with columns; the example now scopes `mean_shift_greater_than`.
+- A rules file with no rules, or with nothing but an `ignore` list, is refused. It classified
+  nothing, so `--fail-on` could never fire and every change passed. A rule written identically
+  under two severities is refused too, naming both, instead of the higher one winning unnoticed.
+  The same rule with a different threshold or different columns under each severity is how
+  tiers are written, and stays valid.
 - The `duckdb-sketch` engine keeps every level of a quantile grid between the column's minimum
   and maximum, in order. DuckDB's `approx_quantile` answers 0 at the top levels of a column
   whose values are all negative, so a small column of negative values had levels above its

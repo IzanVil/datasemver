@@ -270,13 +270,13 @@ def test_ignoring_one_column_does_not_ignore_the_others(tmp_path):
 
 def test_a_threshold_and_columns_can_be_given_together(tmp_path):
     rule_set = rules_from(
-        "major:\n  - row_count_decrease_greater_than: {threshold: 20, columns: [orders]}\n",
+        "major:\n  - mean_shift_greater_than: {threshold: 20, columns: [amount]}\n",
         tmp_path,
     )
     rule = rule_set.rules[Severity.MAJOR][0]
 
     assert rule.threshold == 20
-    assert rule.columns == frozenset({"orders"})
+    assert rule.columns == frozenset({"amount"})
 
 
 def test_the_shorthand_for_a_threshold_still_works(tmp_path):
@@ -299,13 +299,29 @@ def test_same_threshold_rule_with_different_values_is_allowed(tmp_path):
 
 def test_column_scoped_rule_and_general_rule_are_allowed(tmp_path):
     rule_set = rules_from(
-        "minor:\n  - row_count_decrease_greater_than: 5\n"
-        "major:\n  - row_count_decrease_greater_than: {threshold: 20, columns: [orders]}\n",
+        "minor:\n  - mean_shift_greater_than: 5\n"
+        "major:\n  - mean_shift_greater_than: {threshold: 20, columns: [amount]}\n",
         tmp_path,
     )
 
     assert rule_set.rules[Severity.MINOR][0].columns is None
-    assert rule_set.rules[Severity.MAJOR][0].columns == frozenset({"orders"})
+    assert rule_set.rules[Severity.MAJOR][0].columns == frozenset({"amount"})
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "row_count_decreased: {columns: [amount]}",
+        "row_count_increased: {columns: [amount]}",
+        "rows_modified: {columns: [amount]}",
+        "rows_replaced: {columns: [amount]}",
+        "row_count_decrease_greater_than: {threshold: 20, columns: [amount]}",
+        "rows_replaced_greater_than: {threshold: 20, columns: [amount]}",
+    ],
+)
+def test_a_rule_about_the_whole_dataset_refuses_columns(tmp_path, entry):
+    with pytest.raises(RuleError, match="whole dataset"):
+        rules_from(f"major:\n  - {entry}\n", tmp_path)
 
 
 def test_ignore_only_rules_file_is_rejected(tmp_path):

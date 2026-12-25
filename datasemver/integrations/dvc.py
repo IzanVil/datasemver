@@ -146,7 +146,7 @@ def changed_datasets(repo: Path, rev: str, to_rev: str | None) -> list[Change]:
     `to_rev` is None for the working tree, which is what `dvc diff <rev>` compares against
     and the case that matters day to day: what have I changed since the last commit.
     """
-    arguments = ["diff", rev, *([to_rev] if to_rev else []), "--json"]
+    arguments = ["diff", "--json", "--", rev, *([to_rev] if to_rev else [])]
     return parse_diff(run_dvc(arguments, repo))
 
 
@@ -206,7 +206,7 @@ def fetch(repo: Path, path: str, rev: str, destination: Path) -> Path:
     or the remote, which is the step `git show` cannot stand in for.
     """
     run_dvc(
-        ["get", str(repo), path, "--rev", rev, "--out", str(destination), "--force"],
+        ["get", f"--rev={rev}", f"--out={destination}", "--force", "--", str(repo), path],
         repo=repo,
     )
     if not destination.exists():
@@ -244,7 +244,7 @@ def recorded_version(repo: Path, path: str, rev: str) -> str | None:
 def _show(repo: Path, target: str) -> str | None:
     """The contents of `<rev>:<path>`, or None when git has nothing there."""
     result = subprocess.run(
-        ["git", "show", target],
+        ["git", "show", "--end-of-options", target],
         cwd=repo,
         capture_output=True,
         text=True,

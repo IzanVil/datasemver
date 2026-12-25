@@ -122,6 +122,8 @@ def profile_source(
         relation = _relation(Path(path), delimiter)
         columns = _columns(connection, relation)
         row_count = int(_one(connection, f"SELECT count(*) FROM {relation}")[0])
+        if row_count == 0 and [name for name, _ in columns] == [DUCKDB_PLACEHOLDER_COLUMN]:
+            _refuse_a_file_without_header(connection, Path(path), delimiter)
         aggregates = _aggregate(connection, relation, columns, sketch)
         stats = {
             name: _column_stats(connection, relation, name, dtype, index, row_count, aggregates)
@@ -161,14 +163,37 @@ def _connect() -> duckdb.DuckDBPyConnection:
     return connection
 
 
-def _relation(path: Path, delimiter: str | None) -> str:
+# The name DuckDB gives the one column it invents for a delimited file with nothing in it.
+DUCKDB_PLACEHOLDER_COLUMN = "column0"
+
+
+def _refuse_a_file_without_header(
+    connection: duckdb.DuckDBPyConnection, path: Path, delimiter: str | None
+) -> None:
+    """Refuse a delimited file with no header line, as the pandas engine does.
+
+    DuckDB reads an empty file as one column named `column0` and no rows, which a header
+    naming `column0` and no rows also gives. Read without a header, the header is a row, so
+    only a file with nothing in it still counts none.
+    """
+    if path.name.lower().endswith((".parquet", ".pq")):
+        return
+    headerless = _relation(path, delimiter, header=False)
+    if int(_one(connection, f"SELECT count(*) FROM {headerless}")[0]) == 0:
+        raise DuckDBError(f"could not read {path.name}: it has no header line to name its columns")
+
+
+def _relation(path: Path, delimiter: str | None, header: bool = True) -> str:
     """The SQL naming the file, with the path escaped rather than interpolated raw."""
     literal = "'" + str(path).replace("'", "''") + "'"
     if path.name.lower().endswith((".parquet", ".pq")):
         return f"read_parquet({literal})"
     if delimiter is None:
-        return f"read_csv_auto({literal})"
-    return f"read_csv({literal}, delim='{_escaped(delimiter)}', header=true, auto_detect=true)"
+        return f"read_csv_auto({literal})" if header else f"read_csv_auto({literal}, header=false)"
+    return (
+        f"read_csv({literal}, delim='{_escaped(delimiter)}', "
+        f"header={str(header).lower()}, auto_detect=true)"
+    )
 
 
 def _escaped(delimiter: str) -> str:

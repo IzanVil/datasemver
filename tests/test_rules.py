@@ -286,6 +286,33 @@ def test_the_shorthand_for_a_threshold_still_works(tmp_path):
     assert rule_set.rules[Severity.MAJOR][0].threshold == 20
 
 
+def test_same_threshold_rule_with_different_values_is_allowed(tmp_path):
+    rule_set = rules_from(
+        "minor:\n  - row_count_decrease_greater_than: 5\n"
+        "major:\n  - row_count_decrease_greater_than: 20\n",
+        tmp_path,
+    )
+
+    assert rule_set.rules[Severity.MINOR][0].threshold == 5
+    assert rule_set.rules[Severity.MAJOR][0].threshold == 20
+
+
+def test_column_scoped_rule_and_general_rule_are_allowed(tmp_path):
+    rule_set = rules_from(
+        "minor:\n  - row_count_decrease_greater_than: 5\n"
+        "major:\n  - row_count_decrease_greater_than: {threshold: 20, columns: [orders]}\n",
+        tmp_path,
+    )
+
+    assert rule_set.rules[Severity.MINOR][0].columns is None
+    assert rule_set.rules[Severity.MAJOR][0].columns == frozenset({"orders"})
+
+
+def test_ignore_only_rules_file_is_rejected(tmp_path):
+    with pytest.raises(RuleError, match="must contain at least one rule"):
+        rules_from("ignore:\n  - distribution_shift\n", tmp_path)
+
+
 def test_columns_written_as_a_bare_string_is_an_error(tmp_path):
     """It reads as one column to a person and as five to anything that iterates a string."""
     with pytest.raises(RuleError, match="must be a list"):

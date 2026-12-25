@@ -561,3 +561,11 @@ def test_a_wide_file_is_profiled_like_the_dataframe_path(tmp_path):
             expected.cardinality,
             expected.mean,
         ), name
+
+
+def test_a_file_duckdb_cannot_read_is_an_error_that_names_it(tmp_path):
+    path = tmp_path / "orders.csv"
+    path.write_bytes(b"a,b\n\xd0\x9f\xff\xfe,1\n" * 3)
+
+    with pytest.raises(DuckDBError, match=r"orders\.csv"):
+        duck(path)

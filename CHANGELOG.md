@@ -151,6 +151,11 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- A CSV that cannot be read is named in the error. An empty file, a row with more fields
+  than the header, and bytes that are not UTF-8 passed pandas' message through on its own,
+  so a comparison did not say which of its two files had failed. A `--key` written as
+  `id,name` is still looked up as one column, and the error now says to repeat `--key` for
+  each column of a composite key.
 - `--current-version` holds to semantic versioning. `01.02.03` and a version with spaces
   around it were accepted and echoed back in the report as given, though SemVer forbids
   leading zeros; so were digits from other scripts and a run of `v`s in front. A single

@@ -392,6 +392,8 @@ def _read_csv(path: Path) -> pd.DataFrame:
                 f"{path.name} has more fields in its first row than its header names; "
                 "every row needs one field per column"
             ) from warning
+        except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as error:
+            raise DatasetReadError(f"could not read {path.name}: {str(error).strip()}") from error
 
 
 def csv_delimiter(path: str | Path) -> str:

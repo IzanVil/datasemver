@@ -964,3 +964,16 @@ def test_random_json_read_in_batches_is_the_json_read_whole(tmp_path, monkeypatc
             path.write_text(json.dumps(records), encoding="utf-8")
 
         _same_frame(load_frame(path), _read_whole(records))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"", b"a\n1\n2,3\n", b"a,b\n\xd0\x9f\xff\xfe,1\n"],
+    ids=["empty", "ragged", "not-utf8"],
+)
+def test_an_unreadable_csv_is_an_error_that_names_it(tmp_path, content):
+    path = tmp_path / "orders.csv"
+    path.write_bytes(content)
+
+    with pytest.raises(DatasetReadError, match=r"orders\.csv"):
+        load_frame(path)

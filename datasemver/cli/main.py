@@ -149,7 +149,14 @@ def diff(
     ] = None,
     current_version: Annotated[
         str,
-        typer.Option("--current-version", "-c", help="Version the new dataset is bumped from."),
+        typer.Option(
+            "--current-version",
+            "-c",
+            help=(
+                "Version the new dataset is bumped from, as MAJOR.MINOR.PATCH; "
+                "a leading v is accepted."
+            ),
+        ),
     ] = DEFAULT_VERSION,
     fail_on: Annotated[
         Severity | None,

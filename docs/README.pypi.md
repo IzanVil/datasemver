@@ -78,7 +78,7 @@ datasemver rules --json | jq '.ignore'
 | Option | Short | Description |
 | --- | --- | --- |
 | `--rules PATH` | `-r` | Rule file replacing the bundled defaults |
-| `--current-version TEXT` | `-c` | Version the new dataset is bumped from (default `0.0.0`) |
+| `--current-version TEXT` | `-c` | Version the new dataset is bumped from, as `MAJOR.MINOR.PATCH` with an optional leading `v` (default `0.0.0`) |
 | `--output PATH` | `-o` | Write the changelog entry, prepending it if the file exists |
 | `--json` | | Print output as JSON instead of the tables (`diff`) or the groups (`rules`) |
 

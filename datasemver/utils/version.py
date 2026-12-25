@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from datasemver.core.models import Severity
-
-VERSION_PATTERN = re.compile(r"v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
 class InvalidVersionError(ValueError):
@@ -15,11 +12,15 @@ class InvalidVersionError(ValueError):
 
 
 def parse_version(version: str) -> tuple[int, int, int]:
-    match = VERSION_PATTERN.fullmatch(version)
-    if match is None:
+    parts = version.removeprefix("v").split(".")
+    if len(parts) != 3 or not all(_is_version_number(part) for part in parts):
         raise InvalidVersionError(f"invalid semantic version: {version!r}")
-    major, minor, patch = match.groups()
+    major, minor, patch = parts
     return int(major), int(minor), int(patch)
+
+
+def _is_version_number(part: str) -> bool:
+    return part.isascii() and part.isdigit() and (part == "0" or not part.startswith("0"))
 
 
 def bump_version(current: str, severity: Severity | None) -> str:

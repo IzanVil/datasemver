@@ -151,6 +151,10 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- The `duckdb` engines refuse a CSV whose last rows have more fields than its header, as pandas
+  does. DuckDB took the first of those rows as the header and dropped every row before it, so
+  the real columns were reported as removed. Leading blank lines are still skipped, but a title
+  line above the header, which these engines used to skip, is now refused.
 - A `columns` list on a rule about the whole dataset, `row_count_*`, `rows_modified*` or
   `rows_replaced*`, is refused. Those changes have no column, so a scoped rule matched nothing
   and never fired, whatever the rows did. `docs/rules.md` used one as its example of a threshold

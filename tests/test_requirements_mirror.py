@@ -67,4 +67,4 @@ def test_dev_requirements_are_not_a_mirror_on_purpose():
 
     assert dev_file != dev_extra
     assert {"build>=1.6.1", "twine>=7.0.0"} <= dev_file, "dev.txt lost its packaging tools"
-    assert {"sqlalchemy>=2.0", "duckdb>=1.1"} <= dev_extra, "the dev extra lost an engine"
+    assert {"sqlalchemy>=2.0", "duckdb>=2.0"} <= dev_extra, "the dev extra lost an engine"

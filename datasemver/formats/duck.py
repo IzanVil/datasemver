@@ -121,8 +121,10 @@ def profile_source(
     cost a fraction of the dataset rather than a multiple of one column.
     """
     connection = _connect()
+    import duckdb
+
     try:
-        relation = _relation(connection, Path(path), delimiter)
+        relation = _relation(Path(path), delimiter)
         columns = _columns(connection, relation)
         row_count = int(_one(connection, f"SELECT count(*) FROM {relation}")[0])
         aggregates = _aggregate(connection, relation, columns, sketch)
@@ -130,6 +132,13 @@ def profile_source(
             name: _column_stats(connection, relation, name, dtype, index, row_count, aggregates)
             for index, (name, dtype) in enumerate(columns)
         }
+    except duckdb.OutOfMemoryException as error:
+        raise DuckDBError(
+            f"DuckDB ran out of memory under {MEMORY_LIMIT_ENV_VAR}"
+            f"={os.environ.get(MEMORY_LIMIT_ENV_VAR)!r}; raise it or use the default engine"
+        ) from error
+    except duckdb.Error as error:
+        raise DuckDBError(f"DuckDB could not read {Path(path).name}: {error}") from error
     finally:
         connection.close()
     return DatasetSchema(source=source, row_count=row_count, columns=stats)
@@ -164,23 +173,17 @@ def _connect() -> duckdb.DuckDBPyConnection:
     return connection
 
 
-def _relation(connection: duckdb.DuckDBPyConnection, path: Path, delimiter: str | None) -> str:
+def _relation(path: Path, delimiter: str | None) -> str:
     """The SQL naming the file, with the path escaped rather than interpolated raw."""
     literal = "'" + str(path).replace("'", "''") + "'"
     if path.name.lower().endswith((".parquet", ".pq")):
         return f"read_parquet({literal})"
     if delimiter is None:
-        return f"read_csv_auto({literal}, skip={_lines_to_skip(connection, path, literal)})"
-    options = f"{literal}, delim='{_escaped(delimiter)}', header=true, auto_detect=true"
-    return f"read_csv({options}, skip={_lines_to_skip(connection, path, options)})"
-
-
-def _lines_to_skip(connection: duckdb.DuckDBPyConnection, path: Path, options: str) -> int:
-    blank_lines = _leading_blank_lines(path)
-    if not blank_lines:
-        return 0
-    detected = int(_one(connection, f"SELECT SkipRows FROM sniff_csv({options})")[0])
-    return min(blank_lines, detected)
+        return f"read_csv_auto({literal}, skip={_leading_blank_lines(path)})"
+    return (
+        f"read_csv({literal}, delim='{_escaped(delimiter)}', header=true, auto_detect=true, "
+        f"skip={_leading_blank_lines(path)})"
+    )
 
 
 def _leading_blank_lines(path: Path) -> int:
@@ -337,23 +340,8 @@ def _quoted(name: str) -> str:
 
 
 def _one(connection: duckdb.DuckDBPyConnection, sql: str) -> tuple[Any, ...]:
-    return _guarded(connection, sql).fetchone() or ()
+    return connection.execute(sql).fetchone() or ()
 
 
 def _all(connection: duckdb.DuckDBPyConnection, sql: str) -> list[tuple[Any, ...]]:
-    return _guarded(connection, sql).fetchall()
-
-
-def _guarded(connection: duckdb.DuckDBPyConnection, sql: str) -> duckdb.DuckDBPyConnection:
-    """Run a statement, translating DuckDB's failures into this library's own."""
-    import duckdb
-
-    try:
-        return connection.execute(sql)
-    except duckdb.OutOfMemoryException as error:
-        raise DuckDBError(
-            f"DuckDB ran out of memory under {MEMORY_LIMIT_ENV_VAR}"
-            f"={os.environ.get(MEMORY_LIMIT_ENV_VAR)!r}; raise it or use the default engine"
-        ) from error
-    except duckdb.Error as error:
-        raise DuckDBError(f"DuckDB could not read the dataset: {error}") from error
+    return connection.execute(sql).fetchall()

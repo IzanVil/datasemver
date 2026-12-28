@@ -633,17 +633,18 @@ GZIPPED_TSV = gzip.compress(b"id\tamount\n" + b"".join(b"%d\t%d\n" % (n, n) for 
 
 @pytest.mark.parametrize("engine", ["duckdb", "duckdb-sketch"])
 @pytest.mark.parametrize(
-    ("content", "reported"),
+    "content",
     [
-        (GZIPPED_TSV[:40], r"orders\.tsv\.gz"),
-        (b"\nid\tamount\n1\t2\n", r"orders\.tsv\.gz"),
-        (GZIPPED_TSV[:12] + b"\xff" * 28 + GZIPPED_TSV[40:], "Failed to decode gzip stream"),
+        GZIPPED_TSV[:40],
+        GZIPPED_TSV[: len(GZIPPED_TSV) // 2],
+        b"\nid\tamount\n1\t2\n",
+        GZIPPED_TSV[:12] + b"\xff" * 28 + GZIPPED_TSV[40:],
     ],
-    ids=["truncated", "not-gzip", "corrupt"],
+    ids=["truncated", "cut-in-half", "not-gzip", "corrupt"],
 )
-def test_a_broken_gzip_file_gets_the_error_duckdb_gives_it(tmp_path, engine, content, reported):
+def test_a_broken_gzip_file_is_refused_by_name(tmp_path, engine, content):
     path = tmp_path / "orders.tsv.gz"
     path.write_bytes(content)
 
-    with pytest.raises(DuckDBError, match=reported):
+    with pytest.raises(DuckDBError, match=r"DuckDB could not read orders\.tsv\.gz: "):
         duck(path, engine)

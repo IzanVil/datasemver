@@ -151,6 +151,10 @@ This project follows [Semantic Versioning](https://semver.org).
   reason instead of repeating it.
 
 ### Patch
+- The `duckdb` extra requires DuckDB 2.0 or later. Earlier versions read a truncated gzip file
+  as far as it went without an error: a `.csv.gz` cut in half was profiled as half its rows,
+  and compared as if the other half had been deleted. An error from DuckDB now names the file
+  it could not read, which DuckDB's own message does not always do.
 - The `duckdb` engines refuse a CSV whose last rows have more fields than its header, as pandas
   does. DuckDB took the first of those rows as the header and dropped every row before it, so
   the real columns were reported as removed. Leading blank lines are still skipped, but a title

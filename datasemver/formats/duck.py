@@ -29,6 +29,7 @@ from __future__ import annotations
 import gzip
 import os
 import tempfile
+import zlib
 from itertools import takewhile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -184,8 +185,11 @@ def _lines_to_skip(connection: duckdb.DuckDBPyConnection, path: Path, options: s
 
 def _leading_blank_lines(path: Path) -> int:
     opener = gzip.open if path.name.lower().endswith(".gz") else open
-    with opener(path, "rt", encoding="utf-8-sig", errors="replace") as stream:
-        return sum(1 for _ in takewhile(lambda line: not line.strip(), stream))
+    try:
+        with opener(path, "rt", encoding="utf-8-sig", errors="replace") as stream:
+            return sum(1 for _ in takewhile(lambda line: not line.strip(), stream))
+    except (gzip.BadGzipFile, EOFError, zlib.error):
+        return 0
 
 
 def _escaped(delimiter: str) -> str:

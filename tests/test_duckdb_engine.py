@@ -626,3 +626,24 @@ def test_a_title_line_above_the_header_is_refused(tmp_path, engine):
 
     with pytest.raises(DuckDBError, match=r"titled\.csv"):
         duck(path, engine)
+
+
+GZIPPED_TSV = gzip.compress(b"id\tamount\n" + b"".join(b"%d\t%d\n" % (n, n) for n in range(500)))
+
+
+@pytest.mark.parametrize("engine", ["duckdb", "duckdb-sketch"])
+@pytest.mark.parametrize(
+    ("content", "reported"),
+    [
+        (GZIPPED_TSV[:40], r"orders\.tsv\.gz"),
+        (b"\nid\tamount\n1\t2\n", r"orders\.tsv\.gz"),
+        (GZIPPED_TSV[:12] + b"\xff" * 28 + GZIPPED_TSV[40:], "Failed to decode gzip stream"),
+    ],
+    ids=["truncated", "not-gzip", "corrupt"],
+)
+def test_a_broken_gzip_file_gets_the_error_duckdb_gives_it(tmp_path, engine, content, reported):
+    path = tmp_path / "orders.tsv.gz"
+    path.write_bytes(content)
+
+    with pytest.raises(DuckDBError, match=reported):
+        duck(path, engine)

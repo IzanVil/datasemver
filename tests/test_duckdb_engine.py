@@ -242,25 +242,27 @@ def test_a_csv_without_a_resolved_delimiter_is_sniffed(old_csv):
     assert sniffed.column_names == load_schema(old_csv).column_names
 
 
-@pytest.mark.parametrize("sketch", [False, True])
+@pytest.mark.parametrize("engine", ["duckdb", "duckdb-sketch"])
+@pytest.mark.parametrize("compress", [False, True])
 @pytest.mark.parametrize(
-    ("name", "content"),
-    [("empty.csv", b""), ("empty.csv.gz", gzip.compress(b"", mtime=0))],
-    ids=["plain", "gzip"],
+    "content",
+    [b"", b"\n", b"\r\n", b"\n\n\n", b"   \n"],
+    ids=["zero-bytes", "line-break", "crlf", "blank-lines", "spaces"],
 )
-def test_an_empty_csv_is_refused_rather_than_given_a_column(tmp_path, name, content, sketch):
-    path = tmp_path / name
-    path.write_bytes(content)
+def test_an_empty_csv_is_refused_rather_than_given_a_column(tmp_path, content, compress, engine):
+    path = tmp_path / ("empty.csv.gz" if compress else "empty.csv")
+    path.write_bytes(gzip.compress(content) if compress else content)
 
-    with pytest.raises(DuckDBError, match="no header line"):
-        profile_source(path, str(path), sketch=sketch)
+    with pytest.raises(DuckDBError, match=r"could not read empty\.csv(\.gz)?: it has no header"):
+        duck(path, engine)
 
 
-def test_a_header_named_column0_with_no_rows_is_still_read(tmp_path):
+@pytest.mark.parametrize("engine", ["duckdb", "duckdb-sketch"])
+def test_a_header_named_column0_with_no_rows_is_still_read(tmp_path, engine):
     path = tmp_path / "header_only.csv"
     path.write_text("column0\n")
 
-    schema = profile_source(path, str(path))
+    schema = duck(path, engine)
 
     assert list(schema.columns) == ["column0"]
     assert schema.row_count == 0

@@ -175,19 +175,12 @@ def _connect() -> duckdb.DuckDBPyConnection:
     return connection
 
 
-# The name DuckDB gives the one column it invents for a delimited file with nothing in it.
 DUCKDB_PLACEHOLDER_COLUMN = "column0"
 
 
 def _refuse_a_file_without_header(
     connection: duckdb.DuckDBPyConnection, path: Path, delimiter: str | None
 ) -> None:
-    """Refuse a delimited file with no header line, as the pandas engine does.
-
-    DuckDB reads an empty file as one column named `column0` and no rows, which a header
-    naming `column0` and no rows also gives. Read without a header, the header is a row, so
-    only a file with nothing in it still counts none.
-    """
     if path.name.lower().endswith((".parquet", ".pq")):
         return
     headerless = _relation(path, delimiter, header=False)

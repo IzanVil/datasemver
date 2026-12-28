@@ -153,7 +153,8 @@ This project follows [Semantic Versioning](https://semver.org).
 ### Patch
 - The `duckdb` and `duckdb-sketch` engines refuse an empty CSV, as the pandas engine does,
   instead of profiling it as one column named `column0` with no rows. Compared with a real
-  version, that invented column showed up as removed or added. A CSV whose header names a
+  version, that invented column showed up as removed or added. A file holding nothing but line
+  breaks or blank lines counts as empty, as it does for pandas; a CSV whose header names a
   single `column0` and has no rows is still read.
 - The `duckdb` extra requires DuckDB 2.0 or later. Earlier versions read a truncated gzip file
   as far as it went without an error: a `.csv.gz` cut in half was profiled as half its rows,

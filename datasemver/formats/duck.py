@@ -26,8 +26,11 @@ never chosen for anyone.
 
 from __future__ import annotations
 
+import gzip
 import os
 import tempfile
+import zlib
+from itertools import takewhile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -119,7 +122,7 @@ def profile_source(
     """
     connection = _connect()
     try:
-        relation = _relation(Path(path), delimiter)
+        relation = _relation(connection, Path(path), delimiter)
         columns = _columns(connection, relation)
         row_count = int(_one(connection, f"SELECT count(*) FROM {relation}")[0])
         aggregates = _aggregate(connection, relation, columns, sketch)
@@ -161,14 +164,32 @@ def _connect() -> duckdb.DuckDBPyConnection:
     return connection
 
 
-def _relation(path: Path, delimiter: str | None) -> str:
+def _relation(connection: duckdb.DuckDBPyConnection, path: Path, delimiter: str | None) -> str:
     """The SQL naming the file, with the path escaped rather than interpolated raw."""
     literal = "'" + str(path).replace("'", "''") + "'"
     if path.name.lower().endswith((".parquet", ".pq")):
         return f"read_parquet({literal})"
     if delimiter is None:
-        return f"read_csv_auto({literal})"
-    return f"read_csv({literal}, delim='{_escaped(delimiter)}', header=true, auto_detect=true)"
+        return f"read_csv_auto({literal}, skip={_lines_to_skip(connection, path, literal)})"
+    options = f"{literal}, delim='{_escaped(delimiter)}', header=true, auto_detect=true"
+    return f"read_csv({options}, skip={_lines_to_skip(connection, path, options)})"
+
+
+def _lines_to_skip(connection: duckdb.DuckDBPyConnection, path: Path, options: str) -> int:
+    blank_lines = _leading_blank_lines(path)
+    if not blank_lines:
+        return 0
+    detected = int(_one(connection, f"SELECT SkipRows FROM sniff_csv({options})")[0])
+    return min(blank_lines, detected)
+
+
+def _leading_blank_lines(path: Path) -> int:
+    opener = gzip.open if path.name.lower().endswith(".gz") else open
+    try:
+        with opener(path, "rt", encoding="utf-8-sig", errors="replace") as stream:
+            return sum(1 for _ in takewhile(lambda line: not line.strip(), stream))
+    except (gzip.BadGzipFile, EOFError, zlib.error):
+        return 0
 
 
 def _escaped(delimiter: str) -> str:

@@ -581,3 +581,69 @@ def test_a_file_duckdb_cannot_read_is_an_error_that_names_it(tmp_path):
 
     with pytest.raises(DuckDBError, match=r"orders\.csv"):
         duck(path)
+
+
+@pytest.mark.parametrize("engine", ["duckdb", "duckdb-sketch"])
+@pytest.mark.parametrize("compress", [False, True])
+def test_an_extra_field_in_the_last_rows_is_refused(tmp_path, engine, compress):
+    content = b"id,amount\n1,10\n2,20\n3,30,X\n4,40,Y\n5,50,Z\n"
+    path = tmp_path / ("tail.csv.gz" if compress else "tail.csv")
+    path.write_bytes(gzip.compress(content) if compress else content)
+
+    with pytest.raises(DuckDBError, match=r"tail\.csv"):
+        duck(path, engine)
+
+
+@pytest.mark.parametrize("engine", ["duckdb", "duckdb-sketch"])
+@pytest.mark.parametrize("compress", [False, True])
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"\nid,amount\n1,10\n2,20\n",
+        b"\n\nid,amount\n1,10\n2,20\n",
+        b"\r\n\r\nid,amount\r\n1,10\r\n2,20\r\n",
+        b"  \nid,amount\n1,10\n2,20\n",
+        b"\xef\xbb\xbf\nid,amount\n1,10\n2,20\n",
+    ],
+    ids=["one", "two", "crlf", "spaces", "byte-order-mark"],
+)
+def test_leading_blank_lines_are_skipped_like_pandas_does(tmp_path, engine, compress, content):
+    path = tmp_path / ("blank.csv.gz" if compress else "blank.csv")
+    path.write_bytes(gzip.compress(content) if compress else content)
+
+    measured = duck(path, engine)
+    reference = load_schema(path)
+
+    assert measured.column_names == reference.column_names == ["id", "amount"]
+    assert measured.row_count == reference.row_count == 2
+    assert measured.columns["amount"].mean == reference.columns["amount"].mean == 15
+
+
+@pytest.mark.parametrize("engine", ["duckdb", "duckdb-sketch"])
+def test_a_title_line_above_the_header_is_refused(tmp_path, engine):
+    path = tmp_path / "titled.csv"
+    path.write_text("exported 2026-12-01\nid,amount\n1,10\n2,20\n", encoding="utf-8")
+
+    with pytest.raises(DuckDBError, match=r"titled\.csv"):
+        duck(path, engine)
+
+
+GZIPPED_TSV = gzip.compress(b"id\tamount\n" + b"".join(b"%d\t%d\n" % (n, n) for n in range(500)))
+
+
+@pytest.mark.parametrize("engine", ["duckdb", "duckdb-sketch"])
+@pytest.mark.parametrize(
+    ("content", "reported"),
+    [
+        (GZIPPED_TSV[:40], r"orders\.tsv\.gz"),
+        (b"\nid\tamount\n1\t2\n", r"orders\.tsv\.gz"),
+        (GZIPPED_TSV[:12] + b"\xff" * 28 + GZIPPED_TSV[40:], "Failed to decode gzip stream"),
+    ],
+    ids=["truncated", "not-gzip", "corrupt"],
+)
+def test_a_broken_gzip_file_gets_the_error_duckdb_gives_it(tmp_path, engine, content, reported):
+    path = tmp_path / "orders.tsv.gz"
+    path.write_bytes(content)
+
+    with pytest.raises(DuckDBError, match=reported):
+        duck(path, engine)

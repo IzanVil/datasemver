@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from datetime import date
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -57,7 +58,7 @@ STRINGS = {
                   "OLD": "v1", "NEW": "v2", "MEAN": "mean, unchanged"},
         "balance": {"T": "The share of the label ok goes from 50.3 per cent to 99.0 per cent, and ko from 49.7 to 1.0, with both labels still present.",
                     "OLD": "v1", "NEW": "v2"},
-        "time": {"T": "Version one covers a thousand days from January 2020, version two the same thousand days from January 2026.",
+        "time": {"T": "Version one covers a thousand days from January 2021, version two the same thousand days from January 2027.",
                  "OLD": "v1", "NEW": "v2"},
         "rows": {"T": "Three hundred rows matched by id, one hundred of them rewritten.",
                  "CAP": "300 rows matched by id · 100 rewritten"},
@@ -69,7 +70,7 @@ STRINGS = {
                   "OLD": "v1", "NEW": "v2", "MEAN": "la media, igual"},
         "balance": {"T": "La proporción de la etiqueta ok pasa del 50,3 al 99,0 por ciento, y ko del 49,7 al 1,0, con las dos etiquetas aún presentes.",
                     "OLD": "v1", "NEW": "v2"},
-        "time": {"T": "La versión uno cubre mil días desde enero de 2020; la dos, los mismos mil días desde enero de 2026.",
+        "time": {"T": "La versión uno cubre mil días desde enero de 2021; la dos, los mismos mil días desde enero de 2027.",
                  "OLD": "v1", "NEW": "v2"},
         "rows": {"T": "Trescientas filas emparejadas por id, cien de ellas reescritas.",
                  "CAP": "300 filas emparejadas por id · 100 reescritas"},
@@ -129,11 +130,16 @@ def build(lang, template, target):
     version, (oldest, newest) = RELEASED
     joiner = {"en": "to", "es": "a"}[lang]
     page = page.replace("@@version@@", version).replace("@@python@@", f"{oldest} {joiner} {newest}")
+    page = page.replace("@@copyright@@", COPYRIGHT)
     assert "@@" not in page, [l for l in page.splitlines() if "@@" in l]
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page, encoding="utf-8")
     print(target, len(page))
 
+
+FIRST_YEAR = 2026
+THIS_YEAR = date.today().year
+COPYRIGHT = f"{FIRST_YEAR}–{THIS_YEAR}" if THIS_YEAR > FIRST_YEAR else str(FIRST_YEAR)
 
 BASE = "https://izanvil.github.io/datasemver/"
 PAGES = {"en": BASE, "es": BASE + "es/"}
@@ -142,6 +148,7 @@ PAGES = {"en": BASE, "es": BASE + "es/"}
 def not_found():
     """La página que GitHub Pages sirve en cualquier dirección que no existe bajo la web."""
     page = (HERE / "404.tpl.html").read_text(encoding="utf-8").replace("@@mark@@", MARK)
+    page = page.replace("@@copyright@@", COPYRIGHT)
     assert "@@" not in page
     (SITE / "404.html").write_text(page, encoding="utf-8")
     print(SITE / "404.html", len(page))
